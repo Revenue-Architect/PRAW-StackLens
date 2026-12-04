@@ -11,5 +11,6 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm build
 ENV NODE_ENV=production
 EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 CMD ["node", "-e", "fetch('http://127.0.0.1:3000/support').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 # Both database steps are safe to repeat: the schema is applied once and the catalog is upserted.
 CMD ["sh", "-c", "pnpm db:push && pnpm db:seed && exec pnpm start"]
