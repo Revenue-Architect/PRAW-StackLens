@@ -1,5 +1,13 @@
 # StackLens release QA
 
+## Local checks
+
+`pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm build` and `pnpm build:chatgpt-plugin` passed. PostgreSQL 16 and Chromium were enabled for the test run. Vitest reported `Test Files 26 passed (26)` and `Tests 140 passed (140)`.
+
+The production build completed a local audit over MCP 2026-07-28. The audit used local sign-in and a fixture-backed Make API. It connected the source, found an automation, confirmed HubSpot in the stack, used 9 of 10 interview questions, and produced the roadmap and handoff. The Chromium panel test also clicked **Build this** and downloaded the roadmap.
+
+The baseline Windows run failed twice. The exporter comparison reported `AssertionError: expected '{\n  "name": "StackLens: Move Sales P…' to be '{\r\n  "name": "StackLens: Move Sales…' // Object.is equality`. The upload memory test reported `Error: spawn …\node_modules\.bin\tsx ENOENT`. Golden files now check out with LF. The memory test launches Node with the `tsx` loader and keeps the original 150 MB ceiling.
+
 ## Vendor scopes
 
 The table records the scopes used by the 15 implemented scanners. Google and Microsoft have separate personal and organization grants. Intercom and Pipedrive take permissions from the vendor app registration. Make and n8n use API keys.
@@ -26,7 +34,7 @@ Slack and Notion appear in the architecture’s source matrix. Phase 1 detects t
 
 ## Catalog
 
-PostgreSQL seeded all 40 rows. I also checked the primary domain of each entry. All 40 resolved in DNS. Thirty-six returned a successful page. Microsoft, Gusto and Jobber returned HTTP 403, and PandaDoc returned HTTP 429.
+PostgreSQL seeded all 40 rows. Each primary domain resolved in DNS. Thirty-six returned a successful page. Microsoft, Gusto and Jobber returned HTTP 403, and PandaDoc returned HTTP 429.
 
 | Catalog change | Reference |
 | --- | --- |
