@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'Terms of service · StackLens' };
 export default function Terms() {
   return (
     <Doc title="Terms of service" updated="December 4, 2026">
-      <p>These terms are between you and {PUBLISHER}, which runs StackLens. By using StackLens you agree to them. If you use it for a business, you confirm you may accept them for that business.</p>
+      <p>These terms are between you and {PUBLISHER}, who runs StackLens. By using StackLens you agree to them. If you use it for a business, you confirm you may accept them for that business.</p>
 
       <h2>What StackLens does</h2>
       <p>StackLens works from what ChatGPT counts for you and what you tell it, and returns estimates, recommendations and instructions. It does not connect to your other apps or change records in them.</p>

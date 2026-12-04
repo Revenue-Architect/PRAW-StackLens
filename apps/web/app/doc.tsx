@@ -1,7 +1,7 @@
 // Shared frame for the public pages OpenAI's listing links to: support, privacy and terms.
 import type { ReactNode } from 'react';
 
-export const PUBLISHER = 'P & R Agentic Works';
+export const PUBLISHER = 'Kamranur Rahman';
 export const SUPPORT_EMAIL = 'support@agenticworks.ca';
 export const Mail = () => <a className="underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>;
 
