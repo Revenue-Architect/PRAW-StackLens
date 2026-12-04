@@ -88,8 +88,9 @@ describe('ChatGPT export upload', () => {
     await writeExportZip(zip, 9000, { filler: 2000 });
     const raw = 9000 * 2400;
     expect(raw).toBeGreaterThan(20_000_000);
-    const tsx = path.resolve(import.meta.dirname, '../../node_modules/.bin/tsx');
-    const { stdout } = await run(tsx, [path.join(import.meta.dirname, 'memory-child.ts'), zip], { cwd: path.resolve(import.meta.dirname, '../..'), maxBuffer: 1 << 20 });
+    const { stdout } = await run(process.execPath, ['--import', 'tsx', path.join(import.meta.dirname, 'memory-child.ts'), zip], {
+      cwd: path.resolve(import.meta.dirname, '../..'), maxBuffer: 1 << 20,
+    });
     const r = JSON.parse(stdout);
     expect(r.conversations).toBe(9000);
     expect(r.clusters).toBe(3);
