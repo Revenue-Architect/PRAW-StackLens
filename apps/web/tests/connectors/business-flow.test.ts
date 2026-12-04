@@ -41,7 +41,7 @@ async function oauthConnect(sub: string, link: string, provider: string) {
   const loc = new URL(res.headers.get('location')!);
   const conn = /sl_conn=([^;]+)/.exec(res.headers.get('set-cookie')!)![1];
   const cb = new URL(`http://localhost:3000/api/oauth/connectors/${provider}/callback?code=c&state=${loc.searchParams.get('state')}`);
-  const done = await handleConnectCallback(new Request(cb, { headers: { cookie: `sl_conn=${conn}` } }), provider);
+  const done = await handleConnectCallback(new Request(cb, { headers: { cookie: `${cookie}; sl_conn=${conn}` } }), provider);
   expect(done.status).toBe(200);
   return loc;
 }

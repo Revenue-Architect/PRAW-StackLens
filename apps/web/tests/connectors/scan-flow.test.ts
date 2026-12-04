@@ -56,7 +56,7 @@ async function connect(sub: string, connectUrl: string, provider: string, extra:
   cb.searchParams.set('code', 'auth-code');
   cb.searchParams.set('state', loc.searchParams.get('state')!);
   for (const [k, v] of Object.entries(extra)) cb.searchParams.set(k, v);
-  const done = await handleConnectCallback(new Request(cb, { headers: { cookie: `sl_conn=${conn}` } }), provider);
+  const done = await handleConnectCallback(new Request(cb, { headers: { cookie: `sl_session=${s.value}; sl_conn=${conn}` } }), provider);
   expect(done.status).toBe(200);
   return loc;
 }
@@ -75,6 +75,47 @@ beforeEach(() => setJobRunner(runInline));
 afterEach(() => { setProviderFetch(null); setJobRunner(null); });
 
 describe('start_connector_scan', () => {
+  it('checks the connector callback session and current role before exchanging a code', async () => {
+    const owner = await newUser('callback-owner');
+    const other = await newUser('callback-other');
+    const c = await mcpClient(owner.token);
+    const run = (await call(c, 'start_or_resume_audit', { host_agent: 'chatgpt' })).structuredContent.audit_run_id;
+    const scan = await call(c, 'start_connector_scan', { audit_run_id: run, providers: ['google_workspace'], scan_level: 'admin' });
+    const { connect_url } = scan.structuredContent.pending_connections[0];
+    const ownerSession = await createSession(owner.sub);
+    const otherSession = await createSession(other.sub);
+    const start = await handleConnectStart(new Request(connect_url, { headers: { cookie: `sl_session=${ownerSession.value}` } }), 'google_workspace');
+    const state = new URL(start.headers.get('location')!).searchParams.get('state')!;
+    const conn = /sl_conn=([^;]+)/.exec(start.headers.get('set-cookie')!)![1];
+    const callback = (session?: string) => handleConnectCallback(new Request(`http://localhost:3000/api/oauth/connectors/google_workspace/callback?code=test&state=${state}`, {
+      headers: { cookie: `sl_conn=${conn}${session ? `; sl_session=${session}` : ''}` },
+    }), 'google_workspace');
+    setProviderFetch(async () => { throw new Error('Denied callbacks must not exchange a code'); });
+    expect((await callback()).status).toBe(403);
+    expect((await callback(otherSession.value)).status).toBe(403);
+    await db().update(schema.workspaceMembers).set({ role: 'member' }).where(eq(schema.workspaceMembers.memberSub, owner.sub));
+    expect((await callback(ownerSession.value)).status).toBe(403);
+  });
+
+  it('rejects an OAuth token response without an access token', async () => {
+    const owner = await newUser('bad-token-response');
+    const c = await mcpClient(owner.token);
+    const run = (await call(c, 'start_or_resume_audit', { host_agent: 'chatgpt' })).structuredContent.audit_run_id;
+    const scan = await call(c, 'start_connector_scan', { audit_run_id: run, providers: ['google_workspace'] });
+    const { connect_url } = scan.structuredContent.pending_connections[0];
+    const session = await createSession(owner.sub);
+    const cookie = `sl_session=${session.value}`;
+    const start = await handleConnectStart(new Request(connect_url, { headers: { cookie } }), 'google_workspace');
+    const state = new URL(start.headers.get('location')!).searchParams.get('state')!;
+    const conn = /sl_conn=([^;]+)/.exec(start.headers.get('set-cookie')!)![1];
+    setProviderFetch(async () => Response.json({ error: 'invalid_grant' }));
+    const response = await handleConnectCallback(new Request(`http://localhost:3000/api/oauth/connectors/google_workspace/callback?code=test&state=${state}`, {
+      headers: { cookie: `${cookie}; sl_conn=${conn}` },
+    }), 'google_workspace');
+    expect(response.status).toBe(502);
+    expect(await response.text()).toContain('did not return an access token');
+  });
+
   it('plain clients: returns connect links, then scans Google and QuickBooks after they connect', async () => {
     const fake = providers();
     setProviderFetch(fake.fetch);

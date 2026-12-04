@@ -8,6 +8,7 @@ import { decryptSecret, encryptSecret, randomToken } from '../db/crypto';
 import { env } from '../env';
 import { errorPage, esc, page } from '../auth/html';
 import { readCookie, SESSION_COOKIE, sessionUser } from '../auth/session';
+import { canAdminister, findMembership } from '../audit/members';
 import { saveGrant, type TokenSet } from './grants';
 import { ProviderError, providerFetch } from './http';
 import { verifyConnect, type ConnectClaims } from './link';
@@ -23,6 +24,12 @@ const secure = () => env().PUBLIC_BASE_URL.startsWith('https://');
 
 type Gate = { claims: ConnectClaims; cfg: ProviderConfig; p: ProviderId } | Response;
 
+async function canConnect(claims: ConnectClaims) {
+  const member = await findMembership(claims.sub);
+  return member?.memberId === claims.mem && member.workspaceId === claims.ws
+    && (claims.lvl !== 'admin' || canAdminister(member.role));
+}
+
 async function gate(req: Request, providerParam: string, link: string | null): Promise<Gate> {
   if (!isProvider(providerParam)) return errorPage('Unknown connector.', 404);
   const p = providerParam;
@@ -34,6 +41,7 @@ async function gate(req: Request, providerParam: string, link: string | null): P
     const back = `/api/oauth/connectors/${p}/start?link=${encodeURIComponent(link!)}`;
     return new Response(null, { status: 302, headers: { location: `/signin?return_to=${encodeURIComponent(back)}`, 'cache-control': 'no-store' } });
   }
+  if (!await canConnect(claims)) return errorPage('You no longer have access to connect this source.', 403);
   return { claims, cfg: providerConfig(p), p };
 }
 
@@ -113,6 +121,11 @@ export async function handleConnectCallback(req: Request, providerParam: string)
   try { saved = JSON.parse(decryptSecret(Buffer.from(raw ?? '', 'base64url'), AAD)); } catch { return errorPage('This sign-in took too long. Open the connect link again.', 400); }
   if (url.searchParams.get('state') !== saved.state || saved.claims.p !== p) return errorPage('This sign-in did not match. Open the connect link again.', 400);
   const clear = `${COOKIE}=; Path=/api/oauth/connectors; Max-Age=0`;
+  if (saved.claims.exp <= Date.now()) return withCookie(errorPage('This connect link expired. Open a new link.', 400), clear);
+  const user = await sessionUser(readCookie(req, SESSION_COOKIE));
+  if (user?.sub !== saved.claims.sub || !await canConnect(saved.claims)) {
+    return withCookie(errorPage('Sign in as the workspace member who opened the connect link.', 403), clear);
+  }
   const cfg = providerConfig(p);
   if (url.searchParams.get('error')) return withCookie(errorPage(`${cfg.name} was not connected.`, 400), clear);
   const code = url.searchParams.get('code');
@@ -122,9 +135,13 @@ export async function handleConnectCallback(req: Request, providerParam: string)
     grant_type: 'authorization_code', code, redirect_uri: callbackUrl(p), ...(cfg.pkce ? { code_verifier: saved.verifier } : {}) }));
   if (!res.ok) return withCookie(errorPage(`${cfg.name} refused the connection. Try again.`, 502), clear);
   const body = (await res.json()) as Record<string, any>;
+  if (typeof body?.access_token !== 'string' || !body.access_token) {
+    return withCookie(errorPage(`${cfg.name} did not return an access token.`, 502), clear);
+  }
   let extra: Record<string, string>;
   try { extra = await oauthExtras(p, body, url.searchParams, saved.inputs ?? {}); } catch (e) {
-    if (e instanceof ConnectSetupError || e instanceof ProviderError) return withCookie(errorPage(e.message, 502), clear);
+    if (e instanceof ConnectSetupError) return withCookie(errorPage(e.message, 502), clear);
+    if (e instanceof ProviderError) return withCookie(errorPage(`${cfg.name} could not confirm the connected account (HTTP ${e.status}).`, 502), clear);
     throw e;
   }
   const tokens: TokenSet = { access_token: body.access_token, refresh_token: body.refresh_token, expires_in: body.expires_in, scope: body.scope, extra };

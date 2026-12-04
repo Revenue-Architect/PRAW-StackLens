@@ -73,7 +73,7 @@ describe('OAuth 2.1 authorization server', () => {
     const { code, v } = await fullFlow(client_id);
 
     const bad = await token({ grant_type: 'authorization_code', client_id, code, redirect_uri: REDIRECT, code_verifier: pkce().v, resource: RESOURCE });
-    expect(bad.status).toBe(400); // wrong verifier burns the code too
+    expect(bad.status).toBe(400);
     const { code: code2, v: v2 } = await fullFlow(client_id);
     const ok = await token({ grant_type: 'authorization_code', client_id, code: code2, redirect_uri: REDIRECT, code_verifier: v2, resource: RESOURCE });
     expect(ok.status).toBe(200);
@@ -91,6 +91,23 @@ describe('OAuth 2.1 authorization server', () => {
     expect((await reuse.json()).error).toBe('invalid_grant');
     const afterReuse = await token({ grant_type: 'refresh_token', client_id, refresh_token: t1.refresh_token });
     expect((await afterReuse.json()).error).toBe('invalid_grant'); // whole family revoked
+  });
+
+  it('keeps a grant usable after denied exchanges and consumes a code only once', async () => {
+    const client_id = 'https://chatgpt.com/oauth/retry-test.json';
+    setCimdFetcher(async (url) => ({
+      status: 200, body: JSON.stringify({ client_id: url, redirect_uris: [REDIRECT] }),
+    }));
+    const { code, v } = await fullFlow(client_id);
+    const exchange = { grant_type: 'authorization_code', client_id, code, redirect_uri: REDIRECT, code_verifier: v };
+    expect((await (await token({ ...exchange, code_verifier: pkce().v })).json()).error).toBe('invalid_grant');
+    expect((await (await token({ ...exchange, resource: 'https://other.example/mcp' })).json()).error).toBe('invalid_target');
+    const attempts = await Promise.all([token(exchange), token(exchange)]);
+    expect(attempts.map((r) => r.status).sort()).toEqual([200, 400]);
+    const { refresh_token } = await attempts.find((r) => r.ok)!.json();
+    const refresh = { grant_type: 'refresh_token', client_id, refresh_token };
+    expect((await (await token({ ...refresh, resource: 'https://other.example/mcp' })).json()).error).toBe('invalid_target');
+    expect((await token(refresh)).status).toBe(200);
   });
 
   it('CIMD primary: fetches the client metadata document and completes the flow', async () => {

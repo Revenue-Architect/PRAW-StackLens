@@ -8,7 +8,7 @@ import { randomToken, sha256Hex } from '../db/crypto';
 import { env, mcpResourceUrl } from '../env';
 import { signingKeys } from './keys';
 import { issuer } from './metadata';
-import { invalidGrant } from './errors';
+import { invalidGrant, OAuthHttpError } from './errors';
 
 export type AccessClaims = { sub: string; client_id: string; scope: string };
 
@@ -49,12 +49,13 @@ export async function issueRefreshToken(c: { clientId: string; userSub: string; 
 }
 
 /** Rotates a refresh token. Presenting an already-rotated token revokes every live token for that user+client. */
-export async function rotateRefreshToken(presented: string, clientId: string) {
+export async function rotateRefreshToken(presented: string, clientId: string, resource: string | null) {
   const hash = sha256Hex(presented);
   // The reuse revocation must commit, so the transaction returns a marker and the error is thrown after commit.
   const out = await db().transaction(async (tx) => {
     const [row] = await tx.select().from(schema.oauthRefreshTokens).where(eq(schema.oauthRefreshTokens.tokenHash, hash)).for('update');
     if (!row || row.clientId !== clientId) throw invalidGrant('refresh token is invalid');
+    if (resource !== null && resource !== row.resource) throw new OAuthHttpError(400, 'invalid_target', 'resource does not match the grant');
     if (row.revokedAt || row.replacedByHash) {
       await tx.update(schema.oauthRefreshTokens).set({ revokedAt: new Date() })
         .where(and(eq(schema.oauthRefreshTokens.userSub, row.userSub), eq(schema.oauthRefreshTokens.clientId, row.clientId), isNull(schema.oauthRefreshTokens.revokedAt)));

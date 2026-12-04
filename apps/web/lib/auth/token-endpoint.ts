@@ -25,16 +25,17 @@ export async function handleToken(req: Request): Promise<Response> {
     if (grant === 'authorization_code') {
       const code = f.get('code');
       if (!code) throw invalidRequest('code is required');
-      const used = await db().update(schema.oauthAuthorizationCodes).set({ usedAt: new Date() })
-        .where(and(eq(schema.oauthAuthorizationCodes.codeHash, sha256Hex(code)), isNull(schema.oauthAuthorizationCodes.usedAt), gt(schema.oauthAuthorizationCodes.expiresAt, new Date())))
-        .returning();
-      const row = used[0];
+      const codes = schema.oauthAuthorizationCodes;
+      const available = () => and(eq(codes.codeHash, sha256Hex(code)), isNull(codes.usedAt), gt(codes.expiresAt, new Date()));
+      const [row] = await db().select().from(codes).where(available());
       if (!row) throw invalidGrant('authorization code is invalid, expired or already used');
       if (row.clientId !== client.clientId) throw invalidGrant('code was issued to another client');
       if (f.get('redirect_uri') !== row.redirectUri) throw invalidGrant('redirect_uri does not match');
       if (!verifyPkceS256(f.get('code_verifier'), row.codeChallenge)) throw invalidGrant('PKCE verification failed');
       const resource = f.get('resource') ?? row.resource;
       if (resource !== row.resource) throw new OAuthHttpError(400, 'invalid_target', 'resource does not match the authorization');
+      const [used] = await db().update(codes).set({ usedAt: new Date() }).where(available()).returning({ codeHash: codes.codeHash });
+      if (!used) throw invalidGrant('authorization code is invalid, expired or already used');
       const access = await issueAccessToken({ sub: row.userSub, client_id: client.clientId, scope: row.scope, resource });
       const refresh = await issueRefreshToken({ clientId: client.clientId, userSub: row.userSub, scope: row.scope, resource });
       return tokenResponse({ access_token: access.token, token_type: 'Bearer', expires_in: access.expiresIn, refresh_token: refresh, scope: row.scope });
@@ -43,10 +44,8 @@ export async function handleToken(req: Request): Promise<Response> {
     if (grant === 'refresh_token') {
       const presented = f.get('refresh_token');
       if (!presented) throw invalidRequest('refresh_token is required');
-      const r = await rotateRefreshToken(presented, client.clientId);
-      const resource = f.get('resource') ?? r.resource;
-      if (resource !== r.resource) throw new OAuthHttpError(400, 'invalid_target', 'resource does not match the grant');
-      const access = await issueAccessToken({ sub: r.userSub, client_id: client.clientId, scope: r.scope, resource });
+      const r = await rotateRefreshToken(presented, client.clientId, f.get('resource'));
+      const access = await issueAccessToken({ sub: r.userSub, client_id: client.clientId, scope: r.scope, resource: r.resource });
       return tokenResponse({ access_token: access.token, token_type: 'Bearer', expires_in: access.expiresIn, refresh_token: r.refreshToken, scope: r.scope });
     }
 
