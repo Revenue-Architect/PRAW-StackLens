@@ -126,7 +126,10 @@ function badge(s: PanelState, t: Tab) {
 export function nextAction(s: PanelState): { id: string; label: string; tab: Tab } {
   const scores = Object.values(s.confidence_scores);
   if (s.pending_questions?.length) return { id: 'answer', label: `Answer ${s.pending_questions.length} question${s.pending_questions.length > 1 ? 's' : ''}`, tab: 'interview' };
-  if (!(s.sources ?? []).some((x) => x.connected) && !(s.tools ?? []).length) return { id: 'connect', label: 'Connect your first source', tab: 'sources' };
+  const sources = s.sources ?? [];
+  if (sources.some((x) => x.configured) && !sources.some((x) => x.connected) && !(s.tools ?? []).length) {
+    return { id: 'connect', label: 'Connect your first source', tab: 'sources' };
+  }
   if (s.questions_remaining > 0 && scores.some((v) => v < READY) && !s.roadmap) return { id: 'ask', label: 'Next questions', tab: 'interview' };
   if (!s.roadmap) return { id: 'roadmap', label: 'Build roadmap', tab: 'roadmap' };
   const fd = s.roadmap.first_domino as { workflow_id?: string; title?: string };

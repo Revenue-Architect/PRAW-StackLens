@@ -279,7 +279,10 @@ main { background: var(--dl-panel); color: var(--dl-ink); border-radius: var(--d
 .export { margin: 0; max-height: 280px; overflow: auto; background: var(--dl-on-well); border-radius: 10px; padding: 12px; font-size: 12px; }
 
 @media (max-width: 520px) {
-  .pills { order: 3; flex-basis: 100%; }
+  .pills { order: 3; flex-basis: 100%; flex-wrap: wrap; overflow: visible; }
+  .tabs { flex-wrap: wrap; overflow: visible; border-radius: 16px; }
+  .tab-ind { display: none; }
+  .tabs button.on { background: var(--dl-shell-active); }
   main { padding: 12px; }
   .domino { grid-template-columns: 1fr; }
   .cost-lead b { font-size: 34px; }

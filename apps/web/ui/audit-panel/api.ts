@@ -14,7 +14,7 @@ export type RoadmapItem = {
 };
 export type Roadmap = {
   audit_run_id: string; first_domino: RoadmapItem | Record<string, never>; ready_today: RoadmapItem[]; orchestrated: RoadmapItem[]; custom_or_local_agent: RoadmapItem[];
-  broken_automations?: { automation_id: string; name: string; platform: string; status: string; failed_runs_30d: number; monthly_cost: number }[];
+  broken_automations?: { automation_id: string; name: string; platform: string; status: string; failed_runs_30d: number; monthly_cost: number; cost_basis?: string }[];
   summary_markdown: string;
 };
 export type Handoff = {

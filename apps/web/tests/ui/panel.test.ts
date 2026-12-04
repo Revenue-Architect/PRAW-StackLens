@@ -161,13 +161,15 @@ describe.skipIf(!pw)('Conversation Panel', () => {
     await frame.getByRole('button', { name: 'Download .md' }).click();
     await page.waitForFunction(() => window.downloads.length > 0);
     expect(await next.textContent()).toBe('Export roadmap');
+    expect(await frame.locator('section.domino').getByRole('button', { name: 'Rebuild handoff' }).getAttribute('class')).toBe('secondary');
     await shot('5-roadmap');
-    if (process.env.PANEL_SHOTS) {
-      await page.emulateMedia({ colorScheme: 'dark' });
-      await page.evaluate(() => { document.querySelector('iframe')!.style.width = '400px'; });
-      await page.setViewportSize({ width: 420, height: 1400 });
-      await shot('6-dark-narrow');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.evaluate(() => { document.querySelector('iframe')!.style.width = '400px'; });
+    await page.setViewportSize({ width: 420, height: 1400 });
+    for (const selector of ['.tabs', '.pills']) {
+      expect(await frame.locator(selector).evaluate((row: HTMLElement) => row.scrollWidth <= row.clientWidth)).toBe(true);
     }
+    await shot('6-dark-narrow');
     const handoffs = await db().select().from(schema.automationHandoffs).where(eq(schema.automationHandoffs.auditRunId, run));
     expect(handoffs.map((h) => h.buildTarget)).toContain('n8n');
 

@@ -17,7 +17,8 @@ export function SourcesTab({ ctx }: { ctx: Ctx }) {
           <section key={g.kind} className="group">
             <h3>{g.title}</h3>
             <div className="cards">
-              {(state.sources ?? []).filter((s) => s.kind === g.kind).map((s) => <SourceCard key={`${s.provider}:${s.level}`} ctx={ctx} s={s} />)}
+              {(state.sources ?? []).filter((s) => s.kind === g.kind).sort((a, b) => Number(b.configured) - Number(a.configured))
+                .map((s) => <SourceCard key={`${s.provider}:${s.level}`} ctx={ctx} s={s} />)}
             </div>
           </section>
         ))}
@@ -40,7 +41,7 @@ function SourceCard({ ctx, s }: { ctx: Ctx; s: Source }) {
     <div className={`card source ${s.connected ? 'connected' : ''} ${s.configured ? '' : 'off'}`} data-source={id}>
       <div className="source-name">{s.name}{s.level === 'admin' && <span className="tag-admin">Org admin</span>}</div>
       {s.connected
-        ? <button className="secondary" disabled={!!ctx.busy} onClick={scan}>✓ Connected · Scan</button>
+        ? <button className={s.last_scanned_at ? 'secondary' : 'primary small'} disabled={!!ctx.busy || !s.configured} onClick={scan}>✓ Connected · Scan</button>
         : <button className="primary small" disabled={!!ctx.busy || !s.configured} onClick={scan}>Connect</button>}
     </div>
   );
@@ -248,8 +249,9 @@ export function RoadmapTab({ ctx }: { ctx: Ctx }) {
     })}>Build roadmap</button></div>;
   }
   const fd = (r.first_domino as RoadmapItem).workflow_id ? (r.first_domino as RoadmapItem) : null;
-  const rest = (xs: RoadmapItem[]) => xs.filter((i) => i.workflow_id !== fd?.workflow_id);
   const h = ctx.handoff;
+  const hasHandoff = fd && (h?.workflow_id === fd.workflow_id || ctx.state.handoffs?.some((item) => item.workflow_id === fd.workflow_id));
+  const rest = (xs: RoadmapItem[]) => xs.filter((i) => i.workflow_id !== fd?.workflow_id);
   return (
     <div className="stack-v">
       {fd && (
@@ -261,7 +263,9 @@ export function RoadmapTab({ ctx }: { ctx: Ctx }) {
             <small>{fd.cost_basis}</small>
             <div className="path">{fd.tools.map((t) => <span key={t.slug} className="chip">{t.name}</span>)}<span className="chip pattern">{fd.pattern.replace(/_/g, ' ')}</span></div>
           </div>
-          <button className="primary build" disabled={!!ctx.busy} onClick={() => build(fd.workflow_id)}>Build this</button>
+          <button className={hasHandoff ? 'secondary' : 'primary build'} disabled={!!ctx.busy} onClick={() => build(fd.workflow_id)}>
+            {hasHandoff ? 'Rebuild handoff' : 'Build this'}
+          </button>
         </section>
       )}
       {h && <HandoffView ctx={ctx} h={h} onTarget={(t) => build(h.workflow_id, t)} />}
@@ -270,7 +274,7 @@ export function RoadmapTab({ ctx }: { ctx: Ctx }) {
           {r.broken_automations.map((b) => (
             <div key={b.automation_id} className="item fix">
               <div className="cost-lead small"><b>{b.monthly_cost > 0 ? money(b.monthly_cost, cur) : b.status}</b>{b.monthly_cost > 0 && <small>/mo</small>}</div>
-              <div><b>{b.name}</b><small>{b.platform} · {b.failed_runs_30d} failed runs</small></div>
+              <div><b>{b.name}</b><small>{b.platform} · {b.cost_basis ?? `${b.failed_runs_30d} failed runs`}</small></div>
             </div>
           ))}
         </Group>
@@ -281,7 +285,11 @@ export function RoadmapTab({ ctx }: { ctx: Ctx }) {
             {rest(r[k]).map((i) => (
               <div key={i.workflow_id} className="item">
                 <div className="cost-lead small">{i.cost_method === 'unpriced' ? <b className="unpriced">—</b> : <><b>{money(i.monthly_cost, cur)}</b><small>/mo</small></>}</div>
-                <div className="item-body"><b>{i.title}</b><small>{i.tools.map((t) => t.name).join(' + ') || 'custom'} · {i.pattern.replace(/_/g, ' ')}</small></div>
+                <div className="item-body">
+                  <b>{i.title}</b>
+                  {i.cost_method !== 'unpriced' && <small>{i.cost_basis}</small>}
+                  <small>{i.tools.map((t) => t.name).join(' + ') || 'custom'} · {i.pattern.replace(/_/g, ' ')}</small>
+                </div>
                 <button className="secondary small" disabled={!!ctx.busy} onClick={() => build(i.workflow_id)}>Build</button>
               </div>
             ))}
