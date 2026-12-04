@@ -64,13 +64,11 @@ export function registerM3Tools(server: McpServer, sub: string | undefined) {
     return { content: [{ type: 'text', text: scanText(r.data) }], structuredContent: r.data };
   });
 
-  reg('get_export_upload_link', async (a: { audit_run_id: string; purpose?: 'chatgpt_export' | 'automation_history_csv' }, _extra, who) => {
+  reg('get_export_upload_link', async (a: { audit_run_id: string }, _extra, who) => {
     const ctx = await requireMember(who);
-    const link = await createUploadLink(ctx, a.audit_run_id, a.purpose ?? 'chatgpt_export');
-    const what = (a.purpose ?? 'chatgpt_export') === 'chatgpt_export'
-      ? 'your ChatGPT export ZIP (Settings > Data controls > Export data)' : 'the automation run-history CSV';
+    const link = await createUploadLink(ctx, a.audit_run_id);
     return {
-      content: [{ type: 'text', text: `Open this link and drop ${what} (single use, expires in 15 minutes):\n${link.upload_url}\n${link.privacy_note}` }],
+      content: [{ type: 'text', text: `Open this link and drop the automation run-history CSV (single use, expires in 15 minutes):\n${link.upload_url}\n${link.privacy_note}` }],
       structuredContent: link,
     };
   });

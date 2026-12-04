@@ -1,7 +1,8 @@
 // GET /upload?t=... : one drop zone. POST /api/uploads?t=... : raw file body, streamed.
 import { randomBytes } from 'node:crypto';
 import { BRAND_CSS } from '../ui/brand';
-import { consumeUploadToken, peekUploadToken, processChatGptExport, spoolToTemp, UploadError } from './service';
+import { processAutomationCsvUpload } from './automation-csv-route';
+import { peekUploadToken } from './service';
 
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
@@ -9,12 +10,11 @@ export async function handleUploadPage(req: Request): Promise<Response> {
   const t = new URL(req.url).searchParams.get('t') ?? '';
   const row = t ? await peekUploadToken(t) : null;
   const nonce = randomBytes(16).toString('base64');
-  const csv = row?.purpose === 'automation_history_csv';
   const body = !row
     ? `<h1>This upload link has expired</h1><p>Ask StackLens in ChatGPT for a new one.</p>`
-    : `<h1>${csv ? 'Drop your automation run history' : 'Drop your ChatGPT export'}</h1>
-<label id="zone" class="zone" for="f"><span id="msg">${csv ? 'CSV file' : 'The .zip from ChatGPT (or conversations.json)'}</span>
-<input id="f" type="file" accept="${csv ? '.csv,text/csv' : '.zip,.json,application/zip,application/json'}" hidden></label>
+    : `<h1>Drop your automation run history</h1>
+<label id="zone" class="zone" for="f"><span id="msg">CSV file</span>
+<input id="f" type="file" accept=".csv,text/csv" hidden></label>
 <div id="bar" class="bar" hidden><div id="fill"></div></div>
 <script nonce="${nonce}">
 const z=document.getElementById('zone'),f=document.getElementById('f'),m=document.getElementById('msg'),b=document.getElementById('bar'),fi=document.getElementById('fill');
@@ -43,21 +43,7 @@ export async function handleUploadPost(req: Request): Promise<Response> {
   const t = new URL(req.url).searchParams.get('t') ?? '';
   const peek = t ? await peekUploadToken(t) : null;
   if (!peek) return json(410, { error: 'This upload link has expired. Ask StackLens for a new one.' });
-  if (peek.purpose === 'automation_history_csv') {
-    const { processAutomationCsvUpload } = await import('./automation-csv-route');
-    return processAutomationCsvUpload(req, t);
-  }
-  const row = await consumeUploadToken(t);
-  if (!row) return json(410, { error: 'This upload link was already used.' });
-  try {
-    const file = await spoolToTemp(req.body);
-    const r = await processChatGptExport(row, file);
-    return json(200, { ...r, summary: `Read ${r.conversations.toLocaleString('en-US')} conversations: ${r.workflows_found} repeated requests and ${r.tools_found} tools. Go back to ChatGPT.` });
-  } catch (e) {
-    if (e instanceof UploadError) return json(e.status, { error: e.message });
-    console.error('[upload]', e);
-    return json(500, { error: 'Something went wrong reading that file.' });
-  }
+  return processAutomationCsvUpload(req, t);
 }
 
 /**

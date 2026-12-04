@@ -13,12 +13,11 @@ export function SourcesTab({ ctx }: { ctx: Ctx }) {
   return (
     <div className="stack-v">
       <div className="groups">
-        {groups.map((g) => (
+        {groups.map((g) => ({ ...g, sources: (state.sources ?? []).filter((s) => s.kind === g.kind && (s.configured || s.connected)) })).filter((g) => g.sources.length).map((g) => (
           <section key={g.kind} className="group">
             <h3>{g.title}</h3>
             <div className="cards">
-              {(state.sources ?? []).filter((s) => s.kind === g.kind).sort((a, b) => Number(b.configured) - Number(a.configured))
-                .map((s) => <SourceCard key={`${s.provider}:${s.level}`} ctx={ctx} s={s} />)}
+              {g.sources.map((s) => <SourceCard key={`${s.provider}:${s.level}`} ctx={ctx} s={s} />)}
             </div>
           </section>
         ))}
@@ -51,8 +50,7 @@ function DropZone({ ctx }: { ctx: Ctx }) {
   const [over, setOver] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const send = (file: File) => ctx.run('Uploading', async () => {
-    const purpose = /\.csv$/i.test(file.name) ? 'automation_history_csv' : 'chatgpt_export';
-    const link = await call<{ upload_url: string }>(ctx.app, 'get_export_upload_link', { audit_run_id: ctx.state.audit_run_id, purpose });
+    const link = await call<{ upload_url: string }>(ctx.app, 'get_export_upload_link', { audit_run_id: ctx.state.audit_run_id });
     try {
       const res = await fetch(link.upload_url, { method: 'POST', body: file });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `Upload failed (${res.status})`);
@@ -66,8 +64,8 @@ function DropZone({ ctx }: { ctx: Ctx }) {
   const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) send(f); };
   return (
     <label className={`drop ${over ? 'over' : ''} ${done ? 'done' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
-      <input type="file" accept=".zip,.json,.csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f); }} />
-      <strong>{done ? `✓ ${done}` : 'Drop ChatGPT export (.zip) or automation history (.csv)'}</strong>
+      <input type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f); }} />
+      <strong>{done ? `✓ ${done}` : 'Drop automation history (.csv)'}</strong>
     </label>
   );
 }

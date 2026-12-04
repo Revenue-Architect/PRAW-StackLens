@@ -51,7 +51,7 @@ host (AppBridge in Chromium) against the real server.
 
 Built so far: OAuth 2.1 authorization server (CIMD first, DCR fallback, PKCE S256, RFC 8707/9207, rotating refresh tokens),
 stateless MCP `2026-07-28` endpoint with the tasks extension, workspace members and invites (`/join`), the 10-question
-interview and roadmap (M2), connector scans and ChatGPT export upload (M3), business-wide admin scans, process maps and
+interview and roadmap (M2), connector scans and automation-history upload (M3), business-wide admin scans, process maps and
 automation inventory (M4), the cost-of-process model and automation handoffs with shadow tests (M5), and the MCP Apps
 Conversation Panel (M6), and the ChatGPT plugin ZIP builder (M7).
 

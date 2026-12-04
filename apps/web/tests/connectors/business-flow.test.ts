@@ -118,6 +118,8 @@ describe('business-wide discovery', () => {
     const sc = await mcpClient(sam.token);
     const joined = (await call(sc, 'start_or_resume_audit', { host_agent: 'chatgpt', invite_token: new URL(inv.structuredContent.invite_url).searchParams.get('token') })).structuredContent;
     expect(joined.connected_providers).toContain('hubspot');
+    expect(joined.available_providers).toContain('hubspot');
+    expect(joined.available_providers).not.toContain('asana'); // no credentials in the test environment
     expect(joined.connected_providers).not.toContain('google_workspace');
     const notionAfter = (await db().select().from(schema.discoveredTools).where(eq(schema.discoveredTools.auditRunId, run))).find((t) => t.canonicalSlug === 'notion')!;
     expect(notionAfter.observedMemberIds.length).toBe(1); // Sam was not a member yet at scan time
@@ -149,7 +151,7 @@ describe('business-wide discovery', () => {
     expect(JSON.stringify(sharedPanel)).not.toMatch(/Sam-private-project|therapy|dr\.smith|clinic\.example|billing@linear|receipts_total|last_seen/);
 
     // Zapier task-history CSV fills run counts.
-    const link = await call(oc, 'get_export_upload_link', { audit_run_id: run, purpose: 'automation_history_csv' });
+    const link = await call(oc, 'get_export_upload_link', { audit_run_id: run });
     const t = new URL(link.structuredContent.upload_url).searchParams.get('t')!;
     const d = (n: number) => new Date(NOW.getTime() - n * 86400000).toISOString();
     const csv = `Zap ID,Zap Name,Status,Date\nz9,Invoice reminders,success,${d(1)}\nz9,Invoice reminders,error,${d(2)}\n`;

@@ -4,7 +4,7 @@
 
 StackLens Auditor is a deep workspace, tool, memory, and workflow discovery system designed as **one shared remote MCP backend wrapped by three progressively deeper host plugins**:
 
-1. **Phase 1 (This Spec) — ChatGPT Ecosystem Plugin:** Bundles reusable Skills, a Streamable HTTP MCP server (`2026-07-28`), an interactive MCP Apps Conversation Panel UI, read-focused OAuth discovery across the whole business (members, roles, admin-level inventories), process discovery (existing automations and run history, CRM pipelines, ticket queues, approval chains), ChatGPT `conversations.json` export parsing, a strictly capped 10-question adaptive interview, a cost-of-process model, and a build handoff for the first automation.
+1. **Phase 1 (This Spec) — ChatGPT Ecosystem Plugin:** Bundles reusable Skills, a Streamable HTTP MCP server (`2026-07-28`), an interactive MCP Apps Conversation Panel UI, read-focused OAuth discovery across the whole business (members, roles, admin-level inventories), process discovery (existing automations and run history, CRM pipelines, ticket queues, approval chains), automation run-history upload, a strictly capped 10-question adaptive interview, a cost-of-process model, and a build handoff for the first automation.
 2. **Phase 2 (Forward Compatible) — Claude Ecosystem Plugin (Cowork + Claude Code):** Connects to the exact same remote MCP server and Workspace Graph while adding local working folder/SOP inspection, repo config scanning, and parallel sub-agent orchestration.
 3. **Phase 3 (Forward Compatible) — Hermes Agent Native Plugin:** Connects to the same remote MCP server while adding direct `~/.hermes/` session transcript, markdown memory, skill telemetry, active memory provider (Honcho/Mem0/Supermemory), cron, and `[SILENT]` drift monitoring.
 
@@ -19,7 +19,6 @@ StackLens Auditor is a deep workspace, tool, memory, and workflow discovery syst
 | **Database & Queue** | PostgreSQL 16 + Drizzle ORM + `pg-boss` | Stores relational Workspace Graph, durable MCP Tasks, encrypted OAuth tokens, and async scan jobs without Redis |
 | **MCP Client Auth** | OAuth 2.1 + PKCE with Client ID Metadata Documents (`cimd`, primary) and Dynamic Client Registration (`dcr`, fallback only; deprecated in `2026-07-28`) | Required for authenticating ChatGPT and Codex users to the remote MCP server. Validate the RFC 9207 `iss` parameter |
 | **Third-Party SaaS Auth** | Separate read-focused OAuth 2.0 apps. Consent starts from the panel's connect cards, or from a `connect_url` returned by `start_connector_scan` (`resultType: "input_required"`) in text-only clients | Keeps third-party consent and tokens out of LLM chat context |
-| **Archive Parsing** | Streaming JSON parser (`stream-json`) on signed direct uploads | Handles multi-hundred-MB ChatGPT `conversations.json` ZIP exports without memory exhaustion |
 
 ---
 
@@ -56,7 +55,6 @@ stacklens-auditor/
 │       │   ├── scanners/
 │       │   │   ├── google-workspace.ts     # Gmail metadata + Calendar + Drive metadata
 │       │   │   ├── microsoft-365.ts        # Outlook headers + Calendar + SharePoint + Entra
-│       │   │   ├── chatgpt-export.ts       # Streaming conversations.json workflow clusterer
 │       │   │   ├── slack-notion.ts         # Channel/bot/database workflow signals
 │       │   │   ├── accounting.ts           # QuickBooks/Xero vendor list SaaS detector
 │       │   │   ├── admin-inventory.ts      # Google Admin SDK + Entra org-wide app grants
@@ -110,7 +108,6 @@ Never persist raw email bodies, raw message contents, or raw chat transcripts in
 | **Ticket queues** (Zendesk, Intercom, Jira Service Mgmt) | OAuth; Zendesk `read`; Intercom read permissions; Jira `read:jira-work` | Queues/views, ticket volume 30d, first-response and resolution times, macro and trigger usage, tags that repeat | `process_maps(kind='ticket_queue')` |
 | **Approval chains** (DocuSign, Jira/Asana approvals, QuickBooks/Xero bill approval status) | OAuth read scopes (DocuSign `signature` is the only scope: app allowlist to envelope list/status endpoints) | Envelopes/approvals sent 30d, recipients in order, time waiting at each signer/approver | `process_maps(kind='approval_chain')` |
 | **Existing automations** (Zapier, Make, n8n, plus native HubSpot/Salesforce/Zendesk/Slack workflows) | Zapier OAuth (Zap list + status); Make and n8n API token entered on the StackLens connect page, never chat; run-history CSV upload as fallback (`purpose: "automation_history_csv"`) | Each automation's trigger, actions, status, runs and failures over 30d, owner | `automation_inventory`; erroring/paused automations become fix-first roadmap items |
-| **ChatGPT History Archive** | Signed upload in Conversation Panel or URL link | Native export ZIP (`conversations.json`) | Clusters repeated prompts over 6–12 months, copy-paste templates, mentioned tools, abandoned experiments |
 | **Google Workspace** | Third-party OAuth (connect card / `connect_url`) | `gmail.metadata`, `calendar.readonly`, `drive.metadata.readonly` (optional admin: `admin.directory.user.security`) | Billing/receipt/welcome sender domains (`From`, `Subject`, `Date`), recurring calendar blocks, SOP/tracker spreadsheet titles |
 | **Microsoft 365** | Third-party OAuth (connect card / `connect_url`) | `Mail.ReadBasic`, `Calendars.Read`, `Files.Read.All` (optional admin: `Application.Read.All`) | Outlook header receipt fingerprinting, recurring meetings, SharePoint/OneDrive SOP filenames, Entra enterprise app grants |
 | **Slack / Notion** | Third-party OAuth (connect card / `connect_url`) | Slack: `channels:read`, `team:read`, `bots:read`; Notion: `read_content` | Installed Slack bots/webhooks revealing existing automations; Notion database titles revealing manual trackers |
@@ -161,7 +158,7 @@ Checked against vendor developer docs before app registration. Changes from the 
 
 ### Server Instructions (<= 512 chars, served via `server/discover`)
 ```text
-StackLens audits a user's tools, memory, and workflows to produce a prioritized AI integration roadmap. Always follow this order: 1) call start_or_resume_audit; 2) call ingest_agent_context with known user memory and tools; 3) offer passive cloud connectors via start_connector_scan and ChatGPT export upload via get_export_upload_link; 4) call get_next_interview_batch (hard cap: 10 questions total); 5) call build_integration_roadmap. Never ask users for passwords or API keys in chat.
+StackLens audits a user's tools, memory, and workflows to produce a prioritized AI integration roadmap. Always follow this order: 1) call start_or_resume_audit; 2) call ingest_agent_context with known user memory and tools; 3) offer passive cloud connectors via start_connector_scan and automation-history upload via get_export_upload_link; 4) call get_next_interview_batch (hard cap: 10 questions total); 5) call build_integration_roadmap. Never ask users for passwords or API keys in chat.
 ```
 
 ### Tool Summary (Full JSON Schemas in `docs/MCP-TOOL-CONTRACTS.json`)
@@ -169,7 +166,7 @@ StackLens audits a user's tools, memory, and workflows to produce a prioritized 
 2. `start_or_resume_audit` — Initializes or resumes an `audit_run` for `owner_sub` and returns current confidence scores and remaining question budget.
 3. `ingest_agent_context` — Records existing host memory, tools, recurring prompts, connected apps, and constraints.
 4. `start_connector_scan` — Async MCP Task scanning selected cloud providers; when a grant is missing it returns `input_required` with a `connect_url` per provider and resumes after the OAuth callback.
-5. `get_export_upload_link` — Issues a 15-minute single-use signed upload URL for ChatGPT `conversations.json` ZIP archives.
+5. `get_export_upload_link` — Issues a 15-minute single-use signed upload URL for an automation run-history CSV.
 6. `get_next_interview_batch` — Computes 5-dimension confidence and returns next 2–3 highest-information-gain questions (strict max 10 total).
 7. `submit_interview_answers` — Persists answers, updates `discovered_tools` / `discovered_workflows`, and recalculates confidence.
 8. `build_integration_roadmap` — Joins confirmed stack, workflows, process maps and existing automations against `integration_catalog`, prices each workflow (Section 10), ranks integrations by ROI/friction, and outputs JSON + Markdown roadmap.
@@ -219,7 +216,7 @@ Where:
 - Every tool must return complete structured text fallback so users on ChatGPT Free/Go tiers or text-only clients get the full audit workflow without the panel.
 - **UI Layout:**
   - Sticky header: 5 confidence pills (`Software`, `Workflows`, `Impact`, `Governance`, `Surface`) + `X / 10 questions used`.
-  - Tab 1 (`Sources & Team`): Connect cards grouped by what they reveal (Tools, Processes, Automations). Admin-only cards appear only for owner/admin. Drop zone accepts a `conversations.json` ZIP or an automation history CSV. Team strip shows members and an Invite button.
+  - Tab 1 (`Sources & Team`): Connect cards grouped by what they reveal (Tools, Processes, Automations). Admin-only cards appear only for owner/admin. Only sources set up on the server are shown. Drop zone accepts an automation history CSV. Team strip shows members and an Invite button.
   - Tab 2 (`Discovered Stack`): Filterable tool table with confidence badges, seat counts and departments (admin scans), `Confirm` / `Abandoned` toggles (calling `submit_interview_answers` via `callServerTool`), and `+ Add Shadow Tool`.
   - Tab 3 (`Processes`): One lane per pipeline/queue/approval chain; each stage shows volume and stuck items, with manual stages visually marked. Existing automations listed beneath, erroring ones first.
   - Tab 4 (`Adaptive Interview`): Dynamic form cards for the active 2–3 question batch.
@@ -266,7 +263,7 @@ confidence       = 0.9 measured volume + interview minutes; 0.7 measured volume 
 1. Serve `GET /.well-known/openai-apps-challenge` publicly as `text/plain` with **no mTLS** even if `/mcp` later uses mTLS.
 2. Bind every `mcp_tasks.task_id`, OAuth `state`, and signed upload URL to verified JWT `owner_sub`.
 3. Request read-only scopes wherever the provider offers them; where it doesn't (QuickBooks), enforce an app-side read allowlist and say so on the connect card. Encrypt stored tokens at rest with AES-256-GCM.
-4. Stream-parse uploaded `conversations.json` archives and purge temporary files immediately after extracting structured signals.
+4. Purge uploaded files immediately after extracting structured signals. Full ChatGPT history exports are not accepted: OpenAI plugin guideline 6.4 bars requesting full conversation histories.
 5. Exclude `hooks/` and any `apps` / `.app.json` reference from the public plugin ZIP (both block public submission).
 6. Declare `mcp.json` in the **initial** ChatGPT plugin ZIP upload (cannot be added retroactively to a skills-only plugin; max 1 remote MCP server per directory plugin).
 7. Annotate every tool with accurate `readOnlyHint`, `destructiveHint`, and `openWorldHint` flags. Tools that persist audit state (including roadmap, interview batch and upload token) are `readOnlyHint: false`.

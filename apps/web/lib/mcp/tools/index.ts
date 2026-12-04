@@ -4,6 +4,7 @@ import { toolContract, toolMeta } from '../contracts';
 import { UserFacingError } from '../../audit/errors';
 import { canAdminister, createInvite, memberCount, requireMember, resolveMember, type MemberContext } from '../../audit/members';
 import { requireRun, startOrResumeRun, visibleConnectorGrants } from '../../audit/runs';
+import { SCANNABLE_NOW, isConfigured } from '../../connectors/registry';
 import { ingestAgentContext, type AgentContext } from '../../audit/ingest';
 import { buildRoadmap } from '../../audit/roadmap';
 import { nextBatch, refreshScores, submitAnswers } from '../../interview/service';
@@ -35,9 +36,9 @@ const handlers: Record<(typeof M2_TOOLS)[number], Handler> = {
     const members = await memberCount(ctx.workspaceId);
     const data = {
       audit_run_id: run.id, resumed, status: run.status, confidence_scores: scores, questions_asked: run.questionsAsked,
-      questions_remaining: QUESTION_BUDGET - run.questionsAsked, connected_providers: providers, member_role: ctx.role, workspace_members_count: members,
+      questions_remaining: QUESTION_BUDGET - run.questionsAsked, connected_providers: providers, available_providers: SCANNABLE_NOW.filter(isConfigured), member_role: ctx.role, workspace_members_count: members,
     };
-    const next = run.questionsAsked === 0 ? 'Next: call ingest_agent_context with what you already know about this business, its tools and recurring work.'
+    const next = run.questionsAsked === 0 ? 'Next: call ingest_agent_context with what the user has already told you about this business, its tools and recurring work.'
       : run.status === 'completed' ? 'The roadmap is built. Call build_integration_roadmap to refresh it.' : 'Next: call get_next_interview_batch.';
     return { data, text: `${resumed ? 'Resumed' : 'Started'} audit ${run.id} as ${ctx.role} (${members} member${members === 1 ? '' : 's'}). ${run.questionsAsked}/${QUESTION_BUDGET} questions used.\n${scoresLine(scores)}\n${next}` };
   },

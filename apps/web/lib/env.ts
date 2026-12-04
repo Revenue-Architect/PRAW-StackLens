@@ -26,7 +26,7 @@ const EnvSchema = z.object({
   INTUIT_CLIENT_ID: z.string().optional(),
   INTUIT_CLIENT_SECRET: z.string().optional(),
   INTUIT_ENVIRONMENT: z.enum(['sandbox', 'production']).default('production'),
-  // Max upload size for ChatGPT export archives, in MB.
+  // Max upload size for automation history files, in MB.
   UPLOAD_MAX_MB: z.coerce.number().int().positive().default(512),
   // 'off' disables in-process pg-boss workers (e.g. when a separate worker process runs them).
   HUBSPOT_CLIENT_ID: z.string().optional(), HUBSPOT_CLIENT_SECRET: z.string().optional(),

@@ -3,7 +3,7 @@
   "server_name": "stacklens-auditor",
   "server_version": "1.0.0",
   "endpoint": "POST /mcp",
-  "initialization_instructions": "StackLens maps a business's tools, processes and automations to rank AI/automation wins. Order: 1) start_or_resume_audit; 2) ingest_agent_context; 3) offer start_connector_scan (admins: admin scans) and get_export_upload_link; 4) get_next_interview_batch (max 10 questions total); 5) build_integration_roadmap; 6) generate_automation_handoff for the First Domino. Never ask for passwords or API keys in chat.",
+  "initialization_instructions": "StackLens maps a business's tools, processes and automations to rank AI/automation wins. Order: 1) start_or_resume_audit; 2) ingest_agent_context; 3) offer start_connector_scan for available_providers (admins: admin scans), or get_export_upload_link for a Zapier history CSV; 4) get_next_interview_batch (max 10 questions total); 5) build_integration_roadmap; 6) generate_automation_handoff for the First Domino. Never ask for passwords or API keys in chat.",
   "ui_resources": [
     {
       "uri": "ui://stacklens/audit-panel.html",
@@ -176,7 +176,7 @@
     },
     {
       "name": "start_or_resume_audit",
-      "description": "Creates or resumes the business audit for the authenticated member's workspace (accepting an invite token on first use), returning role, confidence scores, remaining question budget and connected providers.",
+      "description": "Creates or resumes the business audit for the authenticated member's workspace (accepting an invite token on first use), returning role, confidence scores, remaining question budget, connected providers and the providers available to connect.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": false,
@@ -261,6 +261,13 @@
               "type": "string"
             }
           },
+          "available_providers": {
+            "type": "array",
+            "description": "Providers set up on this server. Only offer these for start_connector_scan.",
+            "items": {
+              "type": "string"
+            }
+          },
           "member_role": {
             "type": "string",
             "enum": [
@@ -277,7 +284,7 @@
     },
     {
       "name": "ingest_agent_context",
-      "description": "Stores structured context extracted from the host AI agent's existing memory, custom instructions, and current conversation so the user does not repeat known facts.",
+      "description": "Stores the business facts the user has already shared that this audit needs: their role, the software they use, recurring work and constraints. Send short facts, never message text.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": false,
@@ -488,7 +495,7 @@
     },
     {
       "name": "get_export_upload_link",
-      "description": "Generates a single-use, 15-minute signed upload URL for a ChatGPT conversations.json export ZIP or an automation run-history CSV (e.g. Zapier task history) for streaming analysis outside chat.",
+      "description": "Generates a single-use, 15-minute signed upload URL for an automation run-history CSV, such as a Zapier task-history export. Returns the link; the file is read outside chat.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": false,
@@ -503,14 +510,6 @@
           "audit_run_id": {
             "type": "string",
             "format": "uuid"
-          },
-          "purpose": {
-            "type": "string",
-            "enum": [
-              "chatgpt_export",
-              "automation_history_csv"
-            ],
-            "default": "chatgpt_export"
           }
         },
         "additionalProperties": false

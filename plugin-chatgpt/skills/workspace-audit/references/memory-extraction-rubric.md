@@ -1,6 +1,6 @@
 # Memory & Context Extraction Rubric (`ingest_agent_context`)
 
-Use this rubric in Step 2 immediately after `start_or_resume_audit` to mine everything the host AI already knows about the user before touching cloud OAuth or asking interview questions.
+Use this rubric in Step 2 immediately after `start_or_resume_audit` to pass on the business facts the user has already shared, before connecting a source or asking interview questions. Send only what this audit needs.
 
 ## Extraction Rules
 
@@ -22,4 +22,4 @@ Use this rubric in Step 2 immediately after `start_or_resume_audit` to mine ever
 
 ## Post-Ingestion Check
 
-After `ingest_agent_context` returns `matched_catalog_tools` and `unmatched_tools`, briefly confirm in 2–3 sentences what you already picked up from memory so the user sees immediate value before you invite them to connect read-only cloud discovery or upload their ChatGPT export.
+After `ingest_agent_context` returns `matched_catalog_tools` and `unmatched_tools`, briefly confirm in 2–3 sentences what you already picked up, so the user can correct it before you invite them to connect a source.
