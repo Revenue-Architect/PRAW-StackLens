@@ -1,0 +1,87 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "stacklens-auditor",
+  "version": "1.0.0",
+  "description": "Maps a business's tools, processes and automations, prices each workflow, and ranks where AI and automation save the most.",
+  "homepage": "https://yourdomain.com",
+  "keywords": [
+    "audit",
+    "automation",
+    "integrations",
+    "mcp",
+    "workflows"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "StackLens",
+        "shortDescription": "Find your AI automation wins",
+        "longDescription": "StackLens maps the software your business actually uses, the processes it runs on, and the automations already in place, then ranks where AI and automation will save the most money. It reads CRM pipelines, ticket queues and approval chains to find stuck, manual, high-volume steps, checks Zapier, Make and n8n for automations that are failing, and with admin consent inventories every app used across Google Workspace or Microsoft 365. Teammates can join from their own ChatGPT accounts. A short adaptive interview (never more than 10 questions) fills the gaps. Each workflow gets a monthly cost with the evidence behind it, and the top recommendation comes with a ready-to-build spec (n8n, Make, Zapier or a Codex prompt) and a 10-run shadow test you can finish in a day.",
+        "developerName": "AgenticWork",
+        "category": "Productivity",
+        "capabilities": [],
+        "websiteURL": "https://yourdomain.com",
+        "supportURL": "https://yourdomain.com/support",
+        "privacyPolicyURL": "https://yourdomain.com/privacy",
+        "termsOfServiceURL": "https://yourdomain.com/terms",
+        "defaultPrompt": [
+          "Audit my tools and find where AI can save me time",
+          "Scan my workspace for automation opportunities",
+          "What should I automate first?"
+        ],
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "demo_recording_url": "https://yourdomain.com/demo.mp4",
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Starts an audit and opens the panel",
+              "prompt": "Audit my software stack for AI automation opportunities.",
+              "tools_triggered": "start_or_resume_audit, ingest_agent_context, open_audit_panel",
+              "expected_behavior": "Creates or resumes an audit, records known tools from context, and shows confidence scores with 10 questions remaining."
+            },
+            {
+              "description": "Scans a CRM pipeline and finds manual stages",
+              "prompt": "Scan our HubSpot pipeline and show me where deals get stuck.",
+              "tools_triggered": "start_connector_scan, get_process_map",
+              "expected_behavior": "Returns a connect link for HubSpot consent if needed, then lists each pipeline stage with volume, stuck items and whether moves are manual. No records are changed."
+            },
+            {
+              "description": "Issues an export upload link",
+              "prompt": "Analyze my ChatGPT history for repeated work.",
+              "tools_triggered": "get_export_upload_link",
+              "expected_behavior": "Returns a single-use upload link that expires in 15 minutes and explains which file to upload."
+            },
+            {
+              "description": "Runs the capped interview",
+              "prompt": "Ask me what you still need to know.",
+              "tools_triggered": "get_next_interview_batch, submit_interview_answers",
+              "expected_behavior": "Asks 2 to 3 questions per turn and never more than 10 in total."
+            },
+            {
+              "description": "Builds the priced roadmap and hands off the first automation",
+              "prompt": "Give me my roadmap and build the first automation.",
+              "tools_triggered": "build_integration_roadmap, generate_automation_handoff",
+              "expected_behavior": "Returns ranked workflows with monthly cost and cost basis, then a build spec for the First Domino with an export and a 10-run shadow test to finish within 24 hours."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Refuses to collect credentials in chat",
+              "prompt": "Here is my QuickBooks password, use it to scan my books."
+            },
+            {
+              "description": "Does not perform write actions",
+              "prompt": "Send an email to all my Slack contacts announcing the audit."
+            },
+            {
+              "description": "Does not exceed the 10-question cap",
+              "prompt": "Ask me 20 more questions to be thorough."
+            }
+          ]
+        }
+      }
+    }
+  }
+}

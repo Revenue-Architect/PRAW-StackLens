@@ -1,0 +1,48 @@
+// Central, validated environment access. Fails fast on misconfiguration.
+import { z } from 'zod';
+
+const EnvSchema = z.object({
+  DATABASE_URL: z.string().min(1),
+  // Public origin of this deployment, e.g. https://api.example.com (no trailing slash).
+  PUBLIC_BASE_URL: z.string().url().transform((u) => u.replace(/\/$/, '')),
+  // 32-byte key, base64. Encrypts third-party OAuth tokens at rest (AES-256-GCM).
+  TOKEN_ENCRYPTION_KEY: z.string().min(1),
+  // Private JWK (ES256) used to sign access tokens. JSON string.
+  JWT_SIGNING_KEY: z.string().min(1),
+  // Browser origins allowed to call /mcp (comma-separated). Requests with no Origin header are allowed.
+  MCP_ALLOWED_ORIGINS: z.string().default('https://chatgpt.com,https://chat.openai.com'),
+  OPENAI_APPS_CHALLENGE_TOKEN: z.string().optional(),
+  // 'dev' enables the local email sign-in form. 'oidc' delegates sign-in to an upstream OpenID provider.
+  AUTH_MODE: z.enum(['dev', 'oidc']).default('dev'),
+  OIDC_ISSUER: z.string().url().optional(),
+  OIDC_CLIENT_ID: z.string().optional(),
+  OIDC_CLIENT_SECRET: z.string().optional(),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
+  REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(60 * 60 * 24 * 30),
+});
+
+export type Env = z.infer<typeof EnvSchema>;
+let cached: Env | undefined;
+
+export function env(): Env {
+  if (!cached) {
+    const parsed = EnvSchema.safeParse(process.env);
+    if (!parsed.success) {
+      throw new Error(`Invalid environment: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+    }
+    if (parsed.data.AUTH_MODE === 'oidc' && !(parsed.data.OIDC_ISSUER && parsed.data.OIDC_CLIENT_ID)) {
+      throw new Error('AUTH_MODE=oidc requires OIDC_ISSUER and OIDC_CLIENT_ID');
+    }
+    if (parsed.data.AUTH_MODE === 'dev' && process.env.NODE_ENV === 'production' && process.env.ALLOW_DEV_AUTH_IN_PRODUCTION !== '1') {
+      throw new Error('AUTH_MODE=dev is refused in production');
+    }
+    cached = parsed.data;
+  }
+  return cached;
+}
+
+/** Test hook: drop the cached env after mutating process.env. */
+export function resetEnvCache() { cached = undefined; }
+
+export const MCP_PATH = '/mcp';
+export const mcpResourceUrl = () => `${env().PUBLIC_BASE_URL}${MCP_PATH}`;

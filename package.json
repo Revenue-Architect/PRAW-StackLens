@@ -1,0 +1,16 @@
+{
+  "name": "stacklens-auditor",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "validate": "node scripts/validate-starter-pack.mjs",
+    "test": "pnpm --filter web test",
+    "build": "pnpm --filter web build",
+    "db:push": "pnpm --filter web db:push",
+    "db:seed": "pnpm --filter web db:seed",
+    "typecheck": "pnpm --filter web typecheck",
+    "smoke": "pnpm --filter web smoke",
+    "start": "pnpm --filter web start",
+    "dev": "pnpm --filter web dev"
+  }
+}

@@ -1,0 +1,1142 @@
+{
+  "mcp_spec_version": "2026-07-28",
+  "server_name": "stacklens-auditor",
+  "server_version": "1.0.0",
+  "endpoint": "POST /mcp",
+  "initialization_instructions": "StackLens maps a business's tools, processes and automations to rank AI/automation wins. Order: 1) start_or_resume_audit; 2) ingest_agent_context; 3) offer start_connector_scan (admins: admin scans) and get_export_upload_link; 4) get_next_interview_batch (max 10 questions total); 5) build_integration_roadmap; 6) generate_automation_handoff for the First Domino. Never ask for passwords or API keys in chat.",
+  "ui_resources": [
+    {
+      "uri": "ui://stacklens/audit-panel.html",
+      "mimeType": "text/html;profile=mcp-app",
+      "title": "StackLens Workspace Audit Panel",
+      "linked_tools": [
+        "open_audit_panel",
+        "start_or_resume_audit",
+        "build_integration_roadmap",
+        "get_process_map",
+        "generate_automation_handoff"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "open_audit_panel",
+      "description": "Opens the StackLens interactive Conversation Panel showing the active audit progress, discovered stack, adaptive interview form, and integration roadmap. Accepts empty arguments. If no audit run exists, returns status 'no_audit' with null audit_run_id; the panel then shows a single Start audit action.",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://stacklens/audit-panel.html"
+        },
+        "openai/ui": {
+          "entrypoints": [
+            {
+              "type": "thread"
+            }
+          ]
+        }
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "audit_run_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional specific audit run ID. Defaults to the latest active run."
+          },
+          "initial_tab": {
+            "type": "string",
+            "enum": [
+              "sources",
+              "stack",
+              "interview",
+              "roadmap"
+            ],
+            "default": "sources"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "audit_run_id",
+          "status",
+          "confidence_scores",
+          "questions_asked",
+          "questions_remaining"
+        ],
+        "properties": {
+          "audit_run_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "no_audit",
+              "initialized",
+              "scanning",
+              "interviewing",
+              "completed",
+              "failed"
+            ]
+          },
+          "confidence_scores": {
+            "type": "object"
+          },
+          "questions_asked": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "questions_remaining": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "connected_providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "discovered_tools_count": {
+            "type": "integer"
+          },
+          "discovered_workflows_count": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "start_or_resume_audit",
+      "description": "Creates or resumes the business audit for the authenticated member's workspace (accepting an invite token on first use), returning role, confidence scores, remaining question budget and connected providers.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://stacklens/audit-panel.html"
+        }
+      },
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "host_agent"
+        ],
+        "properties": {
+          "host_agent": {
+            "type": "string",
+            "enum": [
+              "chatgpt",
+              "claude",
+              "hermes"
+            ]
+          },
+          "force_new": {
+            "type": "boolean",
+            "default": false
+          },
+          "workspace_label": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "business",
+              "personal"
+            ],
+            "default": "business"
+          },
+          "invite_token": {
+            "type": "string",
+            "description": "Single-use workspace invite token when joining an existing business workspace."
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "audit_run_id",
+          "resumed",
+          "status",
+          "confidence_scores",
+          "questions_remaining",
+          "connected_providers",
+          "member_role"
+        ],
+        "properties": {
+          "audit_run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resumed": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "confidence_scores": {
+            "type": "object"
+          },
+          "questions_asked": {
+            "type": "integer"
+          },
+          "questions_remaining": {
+            "type": "integer"
+          },
+          "connected_providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "member_role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "admin",
+              "member"
+            ]
+          },
+          "workspace_members_count": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "ingest_agent_context",
+      "description": "Stores structured context extracted from the host AI agent's existing memory, custom instructions, and current conversation so the user does not repeat known facts.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "audit_run_id",
+          "role_summary",
+          "known_tools"
+        ],
+        "properties": {
+          "audit_run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role_summary": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "business_model": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "known_tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100
+          },
+          "recurring_prompts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 30
+          },
+          "active_connected_apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50
+          },
+          "stated_constraints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 30
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "matched_catalog_tools",
+          "unmatched_tools",
+          "confidence_scores"
+        ],
+        "properties": {
+          "matched_catalog_tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unmatched_tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "workflows_inferred": {
+            "type": "integer"
+          },
+          "confidence_scores": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "name": "start_connector_scan",
+      "description": "Runs an asynchronous, read-focused passive discovery scan across requested providers: tool usage, existing automations and their run history, CRM pipelines, ticket queues and approval chains. scan_level 'admin' (owner/admin role only) reads org-wide inventories. Missing grants return connect URLs.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "audit_run_id",
+          "providers"
+        ],
+        "properties": {
+          "audit_run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "providers": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": [
+                "google_workspace",
+                "microsoft_365",
+                "slack",
+                "notion",
+                "quickbooks",
+                "xero",
+                "hubspot",
+                "salesforce",
+                "pipedrive",
+                "zendesk",
+                "intercom",
+                "jira",
+                "asana",
+                "docusign",
+                "zapier",
+                "make",
+                "n8n"
+              ]
+            }
+          },
+          "lookback_days": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 365,
+            "default": 180
+          },
+          "scan_level": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "admin"
+            ],
+            "default": "personal"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "scanned_providers",
+          "tools_discovered",
+          "workflows_discovered",
+          "confidence_scores",
+          "automations_discovered",
+          "process_maps_discovered"
+        ],
+        "properties": {
+          "scanned_providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tools_discovered": {
+            "type": "integer"
+          },
+          "workflows_discovered": {
+            "type": "integer"
+          },
+          "confidence_scores": {
+            "type": "object"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pending_connections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "provider",
+                "connect_url"
+              ],
+              "properties": {
+                "provider": {
+                  "type": "string"
+                },
+                "connect_url": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            }
+          },
+          "automations_discovered": {
+            "type": "integer"
+          },
+          "process_maps_discovered": {
+            "type": "integer"
+          }
+        }
+      },
+      "execution_note": "May return CreateTaskResult. If a provider grant is missing, returns resultType 'input_required' with a connect URL per provider (opened outside chat); the scan resumes when the OAuth callback succeeds."
+    },
+    {
+      "name": "get_export_upload_link",
+      "description": "Generates a single-use, 15-minute signed upload URL for a ChatGPT conversations.json export ZIP or an automation run-history CSV (e.g. Zapier task history) for streaming analysis outside chat.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "audit_run_id"
+        ],
+        "properties": {
+          "audit_run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "chatgpt_export",
+              "automation_history_csv"
+            ],
+            "default": "chatgpt_export"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "upload_url",
+          "expires_at",
+          "accepted_formats"
+        ],
+        "properties": {
+          "upload_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "accepted_formats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "privacy_note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "get_next_interview_batch",
+      "description": "Evaluates 5-dimension audit confidence and returns the next 2 to 3 (fewer only when fewer questions remain in the budget) highest-information-gain interview questions, strictly capped at 10 total questions per audit run.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "audit_run_id"
+        ],
+        "properties": {
+          "audit_run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "max_questions": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 3,
+            "default": 3
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "status",
+          "questions_asked",
+          "questions_remaining",
+          "confidence_scores",
+          "questions"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "questions_ready",
+              "ready_for_roadmap"
+            ]
+          },
+          "questions_asked": {
+            "type": "integer"
+          },
+          "questions_remaining": {
+            "type": "integer"
+          },
+          "confidence_scores": {
+            "type": "object"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "question_number",
+                "dimension",
+                "question_key",
+                "question_text",
+                "answer_schema"
+              ],
+              "properties": {
+                "question_number": {
+                  "type": "integer"
+                },
+                "dimension": {
+                  "type": "string"
+                },
+                "question_key": {
+                  "type": "string"
+                },
+                "question_text": {
+                  "type": "string"
+                },
+                "answer_schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "submit_interview_answers",
+      "description": "Records user answers for the current interview batch, updates discovered tools and workflows, and recalculates 5-dimension confidence scores.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "audit_run_id",
+          "answers"
+        ],
+        "properties": {
+          "audit_run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "answers": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "question_number",
+                "question_key",
+                "value"
+              ],
+              "properties": {
+                "question_number": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10
+                },
+                "question_key": {
+                  "type": "string"
+                },
+                "value": {}
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "accepted_count",
+          "questions_asked",
+          "questions_remaining",
+          "confidence_scores",
+          "ready_for_roadmap"
+        ],
+        "properties": {
+          "accepted_count": {
+            "type": "integer"
+          },
+          "questions_asked": {
+            "type": "integer"
+          },
+          "questions_remaining": {
+            "type": "integer"
+          },
+          "confidence_scores": {
+            "type": "object"
+          },
+          "ready_for_roadmap": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "build_integration_roadmap",
+      "description": "Joins confirmed software, workflows, process maps and existing automations against the integration catalog, prices each workflow with the cost-of-process model, ranks integration paths by ROI and friction, and updates the panel.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://stacklens/audit-panel.html"
+        }
+      },
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "audit_run_id"
+        ],
+        "properties": {
+          "audit_run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target_hosts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "chatgpt",
+                "claude",
+                "hermes"
+              ]
+            },
+            "default": [
+              "chatgpt",
+              "claude",
+              "hermes"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "audit_run_id",
+          "first_domino",
+          "ready_today",
+          "orchestrated",
+          "custom_or_local_agent",
+          "summary_markdown",
+          "workflow_costs"
+        ],
+        "properties": {
+          "audit_run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "first_domino": {
+            "type": "object"
+          },
+          "ready_today": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "orchestrated": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "custom_or_local_agent": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "governance_matrix": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "summary_markdown": {
+            "type": "string"
+          },
+          "workflow_costs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "workflow_id",
+                "title",
+                "monthly_hours",
+                "monthly_cost",
+                "method",
+                "confidence"
+              ],
+              "properties": {
+                "workflow_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "monthly_hours": {
+                  "type": "number"
+                },
+                "monthly_cost": {
+                  "type": "number"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string",
+                  "enum": [
+                    "measured_volume",
+                    "self_reported",
+                    "blended"
+                  ]
+                },
+                "confidence": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "broken_automations": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Existing automations that are erroring or paused, with estimated rework cost."
+          }
+        }
+      }
+    },
+    {
+      "name": "invite_workspace_member",
+      "description": "Creates a single-use invite link so a teammate can join this business workspace from their own ChatGPT account and add their own signals and answers. Owner/admin only.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "member"
+            ]
+          },
+          "display_name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "department": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "invite_url",
+          "expires_at"
+        ],
+        "properties": {
+          "invite_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    {
+      "name": "get_process_map",
+      "description": "Returns the discovered processes for the audit: CRM pipelines, ticket queues, approval chains and project boards with stage volumes, stuck items and manual touches, plus existing automations with run and failure counts.",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://stacklens/audit-panel.html"
+        }
+      },
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "audit_run_id"
+        ],
+        "properties": {
+          "audit_run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "crm_pipeline",
+              "ticket_queue",
+              "approval_chain",
+              "project_board",
+              "automation"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "process_maps",
+          "automations"
+        ],
+        "properties": {
+          "process_maps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "kind",
+                "name",
+                "steps"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "source_tool_slug": {
+                  "type": "string"
+                },
+                "items_entered_30d": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "median_cycle_hours": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "position",
+                      "name"
+                    ],
+                    "properties": {
+                      "position": {
+                        "type": "integer"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "items_open": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "items_stuck": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "median_dwell_hours": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "manual_touch": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "handoff_role": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "automations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "platform_slug",
+                "name",
+                "status"
+              ],
+              "properties": {
+                "platform_slug": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "paused",
+                    "erroring",
+                    "unknown"
+                  ]
+                },
+                "runs_30d": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "failed_runs_30d": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "summary_markdown": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "generate_automation_handoff",
+      "description": "Turns one ranked roadmap item (default: the First Domino) into a build spec: trigger, steps, apps, data mapping, guardrail, and a 10-run shadow test completed within 24 hours, exported as n8n workflow JSON, Make blueprint JSON, Zapier step list or a Codex build prompt.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://stacklens/audit-panel.html"
+        }
+      },
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "audit_run_id"
+        ],
+        "properties": {
+          "audit_run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workflow_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Defaults to the First Domino."
+          },
+          "build_target": {
+            "type": "string",
+            "enum": [
+              "native_connector",
+              "zapier",
+              "make",
+              "n8n",
+              "custom_code"
+            ],
+            "description": "Defaults to the roadmap's recommended path."
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "handoff_id",
+          "workflow_title",
+          "build_target",
+          "trigger",
+          "steps",
+          "guardrail",
+          "shadow_test",
+          "export_format",
+          "export_payload",
+          "summary_markdown"
+        ],
+        "properties": {
+          "handoff_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workflow_title": {
+            "type": "string"
+          },
+          "build_target": {
+            "type": "string"
+          },
+          "expected_monthly_hours_saved": {
+            "type": "number"
+          },
+          "expected_monthly_cost_saved": {
+            "type": "number"
+          },
+          "trigger": {
+            "type": "object"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "guardrail": {
+            "type": "string"
+          },
+          "shadow_test": {
+            "type": "object",
+            "required": [
+              "runs_required",
+              "time_limit_hours",
+              "pass_criteria"
+            ],
+            "properties": {
+              "runs_required": {
+                "type": "integer",
+                "const": 10
+              },
+              "time_limit_hours": {
+                "type": "integer",
+                "maximum": 24
+              },
+              "pass_criteria": {
+                "type": "string"
+              }
+            }
+          },
+          "export_format": {
+            "type": "string",
+            "enum": [
+              "n8n_workflow_json",
+              "make_blueprint_json",
+              "zapier_steps_md",
+              "codex_prompt_md"
+            ]
+          },
+          "export_payload": {
+            "type": "string"
+          },
+          "summary_markdown": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ],
+  "transport_notes": "Stateless Streamable HTTP per MCP 2026-07-28: no initialize handshake or Mcp-Session-Id; implement server/discover; read protocol version/client capabilities from request _meta; require Mcp-Method (and Mcp-Name for tools/call, resources/read, prompts/get) headers; include resultType on every result. Long-running calls may return CreateTaskResult (io.modelcontextprotocol/tasks: tasks/get, tasks/update, tasks/cancel). Missing user input is requested via resultType 'input_required' + inputRequests (multi round-trip requests), never elicitation/create.",
+  "server_instructions_delivery": "Served via server/discover (verify exact field name against spec text at Milestone 1).",
+  "client_auth": "OAuth 2.1 + PKCE. Client ID Metadata Documents (CIMD) primary; Dynamic Client Registration kept as fallback only (deprecated in 2026-07-28). Validate RFC 9207 iss."
+}

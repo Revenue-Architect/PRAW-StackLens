@@ -1,0 +1,1269 @@
+[
+  {
+    "slug": "google_workspace",
+    "name": "Google Workspace (Gmail, Calendar, Drive)",
+    "vendor_domains": [
+      "google.com",
+      "accounts.google.com",
+      "workspace.google.com"
+    ],
+    "category": "productivity",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "composio:googleworkspace / gws-mcp",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "read_emails",
+      "search_drive",
+      "list_calendar_events",
+      "read_sheets"
+    ],
+    "write_capabilities": [
+      "create_draft",
+      "send_email",
+      "create_calendar_event",
+      "append_sheet_row"
+    ],
+    "recommended_guardrail": "Default email actions to create_draft with human review before enabling direct send_email.",
+    "verified_at": null
+  },
+  {
+    "slug": "microsoft_365",
+    "name": "Microsoft 365 (Outlook, Teams, SharePoint)",
+    "vendor_domains": [
+      "microsoft.com",
+      "office.com",
+      "microsoftonline.com"
+    ],
+    "category": "productivity",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "composio:microsoft365 / ms-graph-mcp",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "read_mail",
+      "list_events",
+      "search_sharepoint",
+      "list_teams_channels"
+    ],
+    "write_capabilities": [
+      "create_draft_mail",
+      "send_mail",
+      "post_teams_message",
+      "create_event"
+    ],
+    "recommended_guardrail": "Keep external email sending behind human_approval; restrict SharePoint scopes to designated sites.",
+    "verified_at": null
+  },
+  {
+    "slug": "slack",
+    "name": "Slack",
+    "vendor_domains": [
+      "slack.com"
+    ],
+    "category": "comms",
+    "official_mcp_url": "https://mcp.slack.com/mcp",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "slack-mcp / composio:slack",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "list_channels",
+      "read_channel_history",
+      "search_messages",
+      "list_bots"
+    ],
+    "write_capabilities": [
+      "post_message",
+      "reply_in_thread",
+      "add_reaction"
+    ],
+    "recommended_guardrail": "Restrict autonomous posting to dedicated internal digest/ops channels; gate customer-shared Slack Connect channels.",
+    "verified_at": null
+  },
+  {
+    "slug": "notion",
+    "name": "Notion",
+    "vendor_domains": [
+      "notion.so",
+      "makenotion.com"
+    ],
+    "category": "docs",
+    "official_mcp_url": "https://mcp.notion.com/mcp",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "notion-mcp / composio:notion",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "search_pages",
+      "query_databases",
+      "read_block_children"
+    ],
+    "write_capabilities": [
+      "create_page",
+      "update_database_row",
+      "append_blocks"
+    ],
+    "recommended_guardrail": "Scope integration access to explicit SOP/CRM databases rather than entire workspace root.",
+    "verified_at": null
+  },
+  {
+    "slug": "shopify",
+    "name": "Shopify (Online Store, POS & B2B)",
+    "vendor_domains": [
+      "shopify.com",
+      "shopifyemail.com"
+    ],
+    "category": "ecommerce",
+    "official_mcp_url": "https://dev.shopify.com/mcp",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "shopify-admin-mcp / composio:shopify",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "read_orders",
+      "read_products",
+      "read_inventory",
+      "read_customers",
+      "read_b2b_companies"
+    ],
+    "write_capabilities": [
+      "create_draft_order",
+      "update_product_tags",
+      "adjust_inventory",
+      "issue_refund"
+    ],
+    "recommended_guardrail": "Never allow autonomous refunds or bulk price/inventory overwrites; use draft orders and human approval.",
+    "verified_at": null
+  },
+  {
+    "slug": "anydb",
+    "name": "AnyDB",
+    "vendor_domains": [
+      "anydb.com"
+    ],
+    "category": "database",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": false,
+    "claude_connector_available": false,
+    "hermes_skill_or_mcp": "custom:anydb-rest-mcp",
+    "managed_aggregator_options": [
+      "n8n",
+      "make",
+      "zapier"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "api_key",
+    "read_capabilities": [
+      "query_records",
+      "list_templates",
+      "read_linked_records"
+    ],
+    "write_capabilities": [
+      "create_record",
+      "update_cell_values",
+      "attach_files"
+    ],
+    "recommended_guardrail": "Use a dedicated service API token scoped to specific operational databases and validate schema before writes.",
+    "verified_at": null
+  },
+  {
+    "slug": "quickbooks",
+    "name": "QuickBooks Online",
+    "vendor_domains": [
+      "intuit.com",
+      "quickbooks.com",
+      "qbo.intuit.com"
+    ],
+    "category": "accounting",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "composio:quickbooks / qbo-mcp",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "list_invoices",
+      "list_vendors",
+      "list_bills",
+      "read_pnl_reports",
+      "read_customers"
+    ],
+    "write_capabilities": [
+      "create_draft_invoice",
+      "create_bill_draft",
+      "categorize_expense"
+    ],
+    "recommended_guardrail": "Strictly prohibit autonomous ledger posting, bank reconciliation, or payment execution; stage drafts only.",
+    "verified_at": null
+  },
+  {
+    "slug": "xero",
+    "name": "Xero",
+    "vendor_domains": [
+      "xero.com"
+    ],
+    "category": "accounting",
+    "official_mcp_url": "https://mcp.xero.com/mcp",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "xero-mcp / composio:xero",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "read_invoices",
+      "read_contacts",
+      "read_bank_transactions",
+      "read_reports"
+    ],
+    "write_capabilities": [
+      "create_draft_invoice",
+      "create_draft_bill",
+      "update_contact"
+    ],
+    "recommended_guardrail": "Limit agent writes to DRAFT status invoices and bills; require accountant approval before authorizing.",
+    "verified_at": null
+  },
+  {
+    "slug": "stripe",
+    "name": "Stripe",
+    "vendor_domains": [
+      "stripe.com"
+    ],
+    "category": "accounting",
+    "official_mcp_url": "https://mcp.stripe.com",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "stripe-agent-toolkit-mcp",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "list_customers",
+      "list_invoices",
+      "list_subscriptions",
+      "list_disputes",
+      "read_balance"
+    ],
+    "write_capabilities": [
+      "create_payment_link",
+      "create_draft_invoice",
+      "issue_refund"
+    ],
+    "recommended_guardrail": "Use restricted API keys with read-only defaults; require explicit human confirmation for refunds or subscription cancels.",
+    "verified_at": null
+  },
+  {
+    "slug": "hubspot",
+    "name": "HubSpot CRM",
+    "vendor_domains": [
+      "hubspot.com",
+      "hubspotemail.net"
+    ],
+    "category": "crm",
+    "official_mcp_url": "https://mcp.hubspot.com",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "hubspot-mcp / composio:hubspot",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "search_contacts",
+      "read_deals",
+      "read_engagements",
+      "list_pipelines"
+    ],
+    "write_capabilities": [
+      "create_note",
+      "update_deal_stage",
+      "create_task",
+      "upsert_contact"
+    ],
+    "recommended_guardrail": "Allow autonomous notes and task creation; require human review before bulk contact edits or deal-stage changes.",
+    "verified_at": null
+  },
+  {
+    "slug": "salesforce",
+    "name": "Salesforce",
+    "vendor_domains": [
+      "salesforce.com",
+      "force.com"
+    ],
+    "category": "crm",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "composio:salesforce / sf-mcp",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "soql_query",
+      "read_opportunities",
+      "read_accounts",
+      "read_cases"
+    ],
+    "write_capabilities": [
+      "create_task",
+      "log_call_note",
+      "update_opportunity_fields"
+    ],
+    "recommended_guardrail": "Enforce profile-level field security and prohibit autonomous record deletion or mass SOQL updates.",
+    "verified_at": null
+  },
+  {
+    "slug": "pipedrive",
+    "name": "Pipedrive",
+    "vendor_domains": [
+      "pipedrive.com"
+    ],
+    "category": "crm",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": false,
+    "claude_connector_available": false,
+    "hermes_skill_or_mcp": "composio:pipedrive",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "list_deals",
+      "search_persons",
+      "list_activities"
+    ],
+    "write_capabilities": [
+      "add_note",
+      "create_activity",
+      "update_deal"
+    ],
+    "recommended_guardrail": "Keep deal won/lost status changes human-approved; automate call summaries and activity follow-ups.",
+    "verified_at": null
+  },
+  {
+    "slug": "linear",
+    "name": "Linear",
+    "vendor_domains": [
+      "linear.app"
+    ],
+    "category": "pm",
+    "official_mcp_url": "https://mcp.linear.app/mcp",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "linear-mcp / composio:linear",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "search_issues",
+      "list_projects",
+      "read_cycles"
+    ],
+    "write_capabilities": [
+      "create_issue",
+      "add_comment",
+      "update_issue_state"
+    ],
+    "recommended_guardrail": "Safe for autonomous triage drafts and comments; require human confirmation before closing release blockers.",
+    "verified_at": null
+  },
+  {
+    "slug": "jira",
+    "name": "Atlassian Jira",
+    "vendor_domains": [
+      "atlassian.com",
+      "atlassian.net"
+    ],
+    "category": "pm",
+    "official_mcp_url": "https://mcp.atlassian.com/v1/mcp",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "atlassian-mcp / composio:jira",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "jql_search",
+      "read_issue",
+      "list_sprints"
+    ],
+    "write_capabilities": [
+      "create_issue",
+      "add_comment",
+      "transition_issue"
+    ],
+    "recommended_guardrail": "Limit autonomous writes to Backlog/Triage projects and prevent automated production deployment transitions.",
+    "verified_at": null
+  },
+  {
+    "slug": "asana",
+    "name": "Asana",
+    "vendor_domains": [
+      "asana.com"
+    ],
+    "category": "pm",
+    "official_mcp_url": "https://mcp.asana.com/v2/mcp",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "asana-mcp / composio:asana",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "list_projects",
+      "search_tasks",
+      "read_task_stories"
+    ],
+    "write_capabilities": [
+      "create_task",
+      "add_comment",
+      "update_due_date"
+    ],
+    "recommended_guardrail": "Restrict automated task completion; allow autonomous draft tasks assigned to triage inbox.",
+    "verified_at": null
+  },
+  {
+    "slug": "clickup",
+    "name": "ClickUp",
+    "vendor_domains": [
+      "clickup.com"
+    ],
+    "category": "pm",
+    "official_mcp_url": "https://mcp.clickup.com/mcp",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "clickup-mcp / composio:clickup",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "list_spaces",
+      "search_tasks",
+      "read_time_entries"
+    ],
+    "write_capabilities": [
+      "create_task",
+      "post_comment",
+      "update_custom_fields"
+    ],
+    "recommended_guardrail": "Scope permissions to active delivery spaces and gate client-visible task comments.",
+    "verified_at": null
+  },
+  {
+    "slug": "monday",
+    "name": "monday.com",
+    "vendor_domains": [
+      "monday.com"
+    ],
+    "category": "pm",
+    "official_mcp_url": "https://mcp.monday.com/mcp",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "monday-mcp / composio:monday",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "read_boards",
+      "query_items",
+      "read_updates"
+    ],
+    "write_capabilities": [
+      "create_item",
+      "update_column_values",
+      "create_update"
+    ],
+    "recommended_guardrail": "Avoid overwriting financial or status columns automatically without audit logging.",
+    "verified_at": null
+  },
+  {
+    "slug": "trello",
+    "name": "Trello",
+    "vendor_domains": [
+      "trello.com"
+    ],
+    "category": "pm",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": false,
+    "claude_connector_available": false,
+    "hermes_skill_or_mcp": "composio:trello",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "list_boards",
+      "list_cards",
+      "read_checklists"
+    ],
+    "write_capabilities": [
+      "create_card",
+      "move_card",
+      "add_comment"
+    ],
+    "recommended_guardrail": "Safe for card creation in Inbox lists; require approval before archiving boards or cards.",
+    "verified_at": null
+  },
+  {
+    "slug": "airtable",
+    "name": "Airtable",
+    "vendor_domains": [
+      "airtable.com"
+    ],
+    "category": "database",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "airtable-mcp / composio:airtable",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "list_bases",
+      "read_records",
+      "read_schema"
+    ],
+    "write_capabilities": [
+      "create_records",
+      "update_records"
+    ],
+    "recommended_guardrail": "Use fine-grained PAT/OAuth scoped to individual bases; never grant schema-delete rights.",
+    "verified_at": null
+  },
+  {
+    "slug": "github",
+    "name": "GitHub",
+    "vendor_domains": [
+      "github.com"
+    ],
+    "category": "dev",
+    "official_mcp_url": "https://api.githubcopilot.com/mcp/",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "github-mcp-server",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "read_repos",
+      "list_prs",
+      "read_issues",
+      "read_actions_logs"
+    ],
+    "write_capabilities": [
+      "create_issue",
+      "open_draft_pr",
+      "comment_on_pr"
+    ],
+    "recommended_guardrail": "Protect main branches; restrict agents to draft PRs and non-privileged issue/PR comments.",
+    "verified_at": null
+  },
+  {
+    "slug": "supabase",
+    "name": "Supabase",
+    "vendor_domains": [
+      "supabase.com",
+      "supabase.io"
+    ],
+    "category": "dev",
+    "official_mcp_url": "https://mcp.supabase.com/mcp",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "supabase-mcp",
+    "managed_aggregator_options": [
+      "n8n",
+      "make",
+      "zapier"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "run_readonly_sql",
+      "list_tables",
+      "read_logs"
+    ],
+    "write_capabilities": [
+      "apply_migration",
+      "insert_rows"
+    ],
+    "recommended_guardrail": "Connect with read-only SQL mode in production; require human review for all DDL migrations.",
+    "verified_at": null
+  },
+  {
+    "slug": "zendesk",
+    "name": "Zendesk",
+    "vendor_domains": [
+      "zendesk.com"
+    ],
+    "category": "support",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "composio:zendesk / zendesk-mcp",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "search_tickets",
+      "read_help_center",
+      "read_ticket_comments"
+    ],
+    "write_capabilities": [
+      "add_internal_note",
+      "tag_ticket",
+      "draft_public_reply"
+    ],
+    "recommended_guardrail": "Restrict agent writes to internal notes and macros until reply accuracy exceeds 95% in shadow mode.",
+    "verified_at": null
+  },
+  {
+    "slug": "intercom",
+    "name": "Intercom",
+    "vendor_domains": [
+      "intercom.io",
+      "intercom.com"
+    ],
+    "category": "support",
+    "official_mcp_url": "https://mcp.intercom.com/mcp",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "intercom-mcp / composio:intercom",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "search_conversations",
+      "read_contacts",
+      "read_articles"
+    ],
+    "write_capabilities": [
+      "add_internal_note",
+      "tag_conversation",
+      "reply_conversation"
+    ],
+    "recommended_guardrail": "Default to internal note drafts and conversation tagging; require approval on refund/billing replies.",
+    "verified_at": null
+  },
+  {
+    "slug": "gorgias",
+    "name": "Gorgias",
+    "vendor_domains": [
+      "gorgias.com",
+      "gorgias.io"
+    ],
+    "category": "support",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": false,
+    "claude_connector_available": false,
+    "hermes_skill_or_mcp": "custom:gorgias-api-mcp",
+    "managed_aggregator_options": [
+      "n8n",
+      "make",
+      "zapier"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "api_key",
+    "read_capabilities": [
+      "list_tickets",
+      "read_customer_orders",
+      "read_macros"
+    ],
+    "write_capabilities": [
+      "add_internal_note",
+      "apply_tags",
+      "create_draft_reply"
+    ],
+    "recommended_guardrail": "Pair with Shopify read-only order lookup; never send automated refund promises without policy check.",
+    "verified_at": null
+  },
+  {
+    "slug": "klaviyo",
+    "name": "Klaviyo",
+    "vendor_domains": [
+      "klaviyo.com"
+    ],
+    "category": "marketing",
+    "official_mcp_url": "https://mcp.klaviyo.com/mcp",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "klaviyo-mcp / composio:klaviyo",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "read_campaigns",
+      "read_flows",
+      "read_segments",
+      "read_metrics"
+    ],
+    "write_capabilities": [
+      "create_draft_campaign",
+      "update_profile_properties"
+    ],
+    "recommended_guardrail": "Never allow autonomous campaign launches or SMS sends; limit writes to draft templates and segment definitions.",
+    "verified_at": null
+  },
+  {
+    "slug": "mailchimp",
+    "name": "Mailchimp",
+    "vendor_domains": [
+      "mailchimp.com"
+    ],
+    "category": "marketing",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": false,
+    "claude_connector_available": false,
+    "hermes_skill_or_mcp": "composio:mailchimp",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "read_audiences",
+      "read_campaign_reports",
+      "read_templates"
+    ],
+    "write_capabilities": [
+      "create_draft_campaign",
+      "tag_subscriber"
+    ],
+    "recommended_guardrail": "Require human sign-off before scheduling or sending any list-wide email broadcast.",
+    "verified_at": null
+  },
+  {
+    "slug": "calendly",
+    "name": "Calendly",
+    "vendor_domains": [
+      "calendly.com"
+    ],
+    "category": "productivity",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "composio:calendly",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "list_scheduled_events",
+      "read_invitee_answers",
+      "list_event_types"
+    ],
+    "write_capabilities": [
+      "create_single_use_link",
+      "cancel_event"
+    ],
+    "recommended_guardrail": "Allow autonomous booking-link generation and pre-call research; gate event cancellations.",
+    "verified_at": null
+  },
+  {
+    "slug": "zoom",
+    "name": "Zoom",
+    "vendor_domains": [
+      "zoom.us",
+      "zoom.com"
+    ],
+    "category": "comms",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "composio:zoom",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "list_meetings",
+      "read_cloud_transcripts",
+      "read_meeting_summaries"
+    ],
+    "write_capabilities": [
+      "schedule_meeting"
+    ],
+    "recommended_guardrail": "Confirm recording consent policy before automatically ingesting external client transcripts.",
+    "verified_at": null
+  },
+  {
+    "slug": "loom",
+    "name": "Loom",
+    "vendor_domains": [
+      "loom.com"
+    ],
+    "category": "comms",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": false,
+    "claude_connector_available": false,
+    "hermes_skill_or_mcp": "custom:loom-transcript-skill",
+    "managed_aggregator_options": [
+      "zapier",
+      "make",
+      "n8n"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "list_videos",
+      "read_transcripts"
+    ],
+    "write_capabilities": [],
+    "recommended_guardrail": "Read-only transcript ingestion for SOP extraction and bug-report summarization.",
+    "verified_at": null
+  },
+  {
+    "slug": "docusign",
+    "name": "DocuSign",
+    "vendor_domains": [
+      "docusign.com",
+      "docusign.net"
+    ],
+    "category": "esign",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "composio:docusign",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "list_envelopes",
+      "check_signature_status",
+      "list_templates"
+    ],
+    "write_capabilities": [
+      "create_draft_envelope"
+    ],
+    "recommended_guardrail": "Never send legally binding agreements autonomously; prepare draft envelopes for human dispatch.",
+    "verified_at": null
+  },
+  {
+    "slug": "pandadoc",
+    "name": "PandaDoc",
+    "vendor_domains": [
+      "pandadoc.com"
+    ],
+    "category": "esign",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": false,
+    "claude_connector_available": false,
+    "hermes_skill_or_mcp": "composio:pandadoc",
+    "managed_aggregator_options": [
+      "composio",
+      "n8n",
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "list_documents",
+      "read_document_status",
+      "list_templates"
+    ],
+    "write_capabilities": [
+      "create_draft_document_from_template"
+    ],
+    "recommended_guardrail": "Stage proposal drafts from CRM data only; require explicit rep approval before sending pricing.",
+    "verified_at": null
+  },
+  {
+    "slug": "zapier",
+    "name": "Zapier",
+    "vendor_domains": [
+      "zapier.com"
+    ],
+    "category": "automation",
+    "official_mcp_url": "https://mcp.zapier.com/api/mcp/mcp",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "zapier-mcp",
+    "managed_aggregator_options": [
+      "zapier"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "list_exposed_actions"
+    ],
+    "write_capabilities": [
+      "trigger_zap_action"
+    ],
+    "recommended_guardrail": "Expose only curated, parameter-validated Zap actions to the agent rather than unrestricted app access.",
+    "verified_at": null
+  },
+  {
+    "slug": "make",
+    "name": "Make (Integromat)",
+    "vendor_domains": [
+      "make.com",
+      "integromat.com"
+    ],
+    "category": "automation",
+    "official_mcp_url": "https://mcp.make.com",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "make-mcp",
+    "managed_aggregator_options": [
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "api_key",
+    "read_capabilities": [
+      "list_scenarios",
+      "read_execution_logs"
+    ],
+    "write_capabilities": [
+      "trigger_scenario_webhook"
+    ],
+    "recommended_guardrail": "Invoke deterministic Make scenarios via authenticated webhooks with payload schema validation.",
+    "verified_at": null
+  },
+  {
+    "slug": "n8n",
+    "name": "n8n",
+    "vendor_domains": [
+      "n8n.io",
+      "n8n.cloud"
+    ],
+    "category": "automation",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": false,
+    "claude_connector_available": false,
+    "hermes_skill_or_mcp": "n8n-mcp-trigger",
+    "managed_aggregator_options": [
+      "n8n"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "bearer",
+    "read_capabilities": [
+      "list_workflows",
+      "read_executions"
+    ],
+    "write_capabilities": [
+      "trigger_mcp_workflow"
+    ],
+    "recommended_guardrail": "Use n8n's native MCP Server Trigger node with bearer auth to expose strictly bounded deterministic workflows.",
+    "verified_at": null
+  },
+  {
+    "slug": "firecrawl",
+    "name": "Firecrawl",
+    "vendor_domains": [
+      "firecrawl.dev",
+      "mendable.ai"
+    ],
+    "category": "dev",
+    "official_mcp_url": "https://mcp.firecrawl.dev/mcp",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
+    "hermes_skill_or_mcp": "firecrawl-mcp",
+    "managed_aggregator_options": [
+      "n8n",
+      "make",
+      "zapier"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "api_key",
+    "read_capabilities": [
+      "scrape_url",
+      "crawl_site",
+      "extract_structured_data",
+      "search_web"
+    ],
+    "write_capabilities": [],
+    "recommended_guardrail": "Enforce domain allowlists and per-run page caps to prevent runaway crawl credits.",
+    "verified_at": null
+  },
+  {
+    "slug": "gusto",
+    "name": "Gusto",
+    "vendor_domains": [
+      "gusto.com"
+    ],
+    "category": "hr",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": false,
+    "claude_connector_available": false,
+    "hermes_skill_or_mcp": "read-only-payroll-reports",
+    "managed_aggregator_options": [
+      "zapier",
+      "make"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "read_employee_directory",
+      "read_payroll_summary"
+    ],
+    "write_capabilities": [],
+    "recommended_guardrail": "Strictly read-only (or completely excluded) due to sensitive SSN, wage, and banking PII.",
+    "verified_at": null
+  },
+  {
+    "slug": "jobber",
+    "name": "Jobber",
+    "vendor_domains": [
+      "getjobber.com"
+    ],
+    "category": "field_service",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": false,
+    "claude_connector_available": false,
+    "hermes_skill_or_mcp": "custom:jobber-graphql-mcp",
+    "managed_aggregator_options": [
+      "zapier",
+      "make",
+      "n8n"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "read_clients",
+      "read_requests",
+      "read_quotes",
+      "read_jobs",
+      "read_invoices"
+    ],
+    "write_capabilities": [
+      "create_request",
+      "create_draft_quote",
+      "add_job_note"
+    ],
+    "recommended_guardrail": "Automate lead intake and draft quotes; require dispatcher approval before altering live technician schedules.",
+    "verified_at": null
+  },
+  {
+    "slug": "servicetitan",
+    "name": "ServiceTitan",
+    "vendor_domains": [
+      "servicetitan.com"
+    ],
+    "category": "field_service",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": false,
+    "claude_connector_available": false,
+    "hermes_skill_or_mcp": "custom:servicetitan-v2-mcp",
+    "managed_aggregator_options": [
+      "make",
+      "n8n",
+      "zapier"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "read_customers",
+      "read_jobs",
+      "read_estimates",
+      "read_dispatch_capacity"
+    ],
+    "write_capabilities": [
+      "create_booking",
+      "append_job_note",
+      "create_draft_estimate"
+    ],
+    "recommended_guardrail": "Route bookings into the Call Booking queue rather than direct dispatch assignment.",
+    "verified_at": null
+  },
+  {
+    "slug": "housecall_pro",
+    "name": "Housecall Pro",
+    "vendor_domains": [
+      "housecallpro.com"
+    ],
+    "category": "field_service",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": false,
+    "claude_connector_available": false,
+    "hermes_skill_or_mcp": "custom:housecallpro-api-mcp",
+    "managed_aggregator_options": [
+      "zapier",
+      "make",
+      "n8n"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "oauth2",
+    "read_capabilities": [
+      "read_customers",
+      "read_jobs",
+      "read_estimates",
+      "read_employees"
+    ],
+    "write_capabilities": [
+      "create_lead",
+      "create_draft_estimate",
+      "add_job_note"
+    ],
+    "recommended_guardrail": "Gate customer SMS notifications and pricebook edits behind explicit dispatcher review.",
+    "verified_at": null
+  },
+  {
+    "slug": "macro_crm",
+    "name": "Macro CRM / Workspace",
+    "vendor_domains": [
+      "macro.com"
+    ],
+    "category": "crm",
+    "official_mcp_url": null,
+    "chatgpt_connector_available": false,
+    "claude_connector_available": false,
+    "hermes_skill_or_mcp": "custom:macro-api-mcp",
+    "managed_aggregator_options": [
+      "n8n",
+      "make",
+      "zapier"
+    ],
+    "webhook_support": true,
+    "api_auth_type": "api_key",
+    "read_capabilities": [
+      "read_contacts",
+      "read_deals",
+      "read_notes"
+    ],
+    "write_capabilities": [
+      "create_note",
+      "update_deal_stage",
+      "create_task"
+    ],
+    "recommended_guardrail": "Automate call note logging and follow-up task creation; require human sign-off on pipeline stage moves.",
+    "verified_at": null
+  }
+]
