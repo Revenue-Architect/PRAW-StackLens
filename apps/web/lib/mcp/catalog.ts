@@ -1,6 +1,6 @@
 // Roadmap ranking (docs/ARCHITECTURE-SPEC.md Section 6). rankRoadmap is pure and deterministic.
 import type { RiskTier } from '../db/schema';
-import { PLACEHOLDER_HOURLY_RATE, WEEKS_PER_MONTH, round2 } from '../cost/self-reported';
+import { PLACEHOLDER_HOURLY_RATE, WEEKS_PER_MONTH, round2 } from '../cost/model';
 
 export type Host = 'chatgpt' | 'claude' | 'hermes';
 export type Tier = 'ready_today' | 'orchestrated' | 'custom_or_local_agent';
@@ -14,7 +14,7 @@ export type CatalogEntry = {
 export type ToolState = { slug: string; name: string; riskTier: RiskTier; abandoned: boolean };
 export type WorkflowIn = {
   id: string; key: string; title: string; tools: string[]; painScore: number | null; weeklyHoursEst: number | null; riskTier: RiskTier;
-  estimate: { monthlyHours: number; monthlyCost: number; method: 'measured_volume' | 'self_reported' | 'blended'; confidence: number } | null;
+  estimate: { monthlyHours: number; monthlyCost: number; method: 'measured_volume' | 'self_reported' | 'blended'; confidence: number; basis?: string } | null;
 };
 
 export const READINESS = { native: 1.3, aggregator: 1.0, custom: 0.75 } as const;
@@ -39,7 +39,7 @@ export type Pattern = 'draft_and_review' | 'approve_then_write' | 'autonomous';
 
 export type RoadmapItem = {
   workflow_id: string; workflow_key: string; title: string; tier: Tier; host: Host;
-  roi_score: number; monthly_cost: number; monthly_hours: number; cost_method: string; cost_confidence: number; cost_is_estimate: boolean;
+  roi_score: number; monthly_cost: number; monthly_hours: number; cost_method: string; cost_confidence: number; cost_is_estimate: boolean; cost_basis: string;
   pain_score: number; readiness: number; friction: number;
   tools: { slug: string; name: string; path: PathKind; via?: string; risk_tier: RiskTier }[];
   pattern: Pattern; allowed_actions: string[]; suppressed_write_actions: string[]; guardrails: string[];
@@ -85,7 +85,9 @@ export function rankRoadmap(input: { workflows: WorkflowIn[]; tools: ToolState[]
         monthly_cost: monthlyCost, monthly_hours: monthlyHours,
         cost_method: w.estimate?.method ?? (w.weeklyHoursEst !== null ? 'self_reported' : 'unpriced'),
         cost_confidence: w.estimate?.confidence ?? (w.weeklyHoursEst !== null ? 0.5 : 0),
-        cost_is_estimate: input.hourlyRate === null, pain_score: pain, readiness, friction,
+        cost_is_estimate: input.hourlyRate === null || w.estimate?.method === 'measured_volume' || (w.estimate?.confidence ?? 0.5) < 0.5,
+        cost_basis: w.estimate?.basis ?? (w.weeklyHoursEst !== null ? `${w.weeklyHoursEst} h a week (as told)` : 'not priced yet'),
+        pain_score: pain, readiness, friction,
         tools: paths.filter((p) => p.slug).map((p) => ({ slug: p.slug, name: tools.get(p.slug)?.name ?? cat.get(p.slug)?.name ?? p.slug, path: p.kind, via: p.via, risk_tier: tools.get(p.slug)?.riskTier ?? 'review_required' })),
         pattern, allowed_actions: allowed, suppressed_write_actions: pattern === 'draft_and_review' ? writes : [], guardrails: [...new Set(guardrails)],
       };
@@ -94,21 +96,22 @@ export function rankRoadmap(input: { workflows: WorkflowIn[]; tools: ToolState[]
     items.push(best!);
   }
 
-  // Deterministic order: ROI, then cost, then key.
-  items.sort((a, b) => b.roi_score - a.roi_score || b.monthly_cost - a.monthly_cost || a.workflow_key.localeCompare(b.workflow_key));
+  // Deterministic order (spec §6/§10): what the work costs today, then ROI (ease of the path), then key.
+  items.sort((a, b) => b.monthly_cost - a.monthly_cost || b.roi_score - a.roi_score || a.workflow_key.localeCompare(b.workflow_key));
   return items;
 }
 
 /** First Domino: the team's pick when they made one; otherwise the best-ROI item that isn't a custom build. */
 export function pickFirstDomino(items: RoadmapItem[], chosenKey?: string) {
   return items.find((i) => i.workflow_key === chosenKey)
-    ?? items.find((i) => i.tier !== 'custom_or_local_agent' && i.monthly_cost > 0)
+    ?? items.filter((i) => i.tier !== 'custom_or_local_agent' && i.monthly_cost > 0)
+      .reduce<RoadmapItem | null>((best, i) => (!best || i.roi_score > best.roi_score ? i : best), null)
     ?? items[0] ?? null;
 }
 
 const money = (n: number, cur: string) => `${cur === 'USD' ? '$' : `${cur} `}${Math.round(n).toLocaleString('en-US')}`;
 
-export function roadmapMarkdown(r: { first: RoadmapItem | null; items: RoadmapItem[]; currency: string; rateIsPlaceholder: boolean; broken: { name: string; monthly_cost: number }[] }) {
+export function roadmapMarkdown(r: { first: RoadmapItem | null; items: RoadmapItem[]; currency: string; rateIsPlaceholder: boolean; broken: { name: string; monthly_cost: number; status?: string }[] }) {
   const cost = (i: RoadmapItem) => i.cost_method === 'unpriced' ? 'not priced yet' : `${money(i.monthly_cost, r.currency)}/mo, ${i.monthly_hours} h/mo`;
   const line = (i: RoadmapItem) => `- **${i.title}** — ${cost(i)} · ${i.tools.map((t) => t.name).join(' + ') || 'no tools named'} · ${i.pattern.replace(/_/g, ' ')}`;
   const group = (t: Tier, h: string) => {
@@ -117,8 +120,8 @@ export function roadmapMarkdown(r: { first: RoadmapItem | null; items: RoadmapIt
   };
   return [
     '# StackLens integration roadmap',
-    r.first ? `\n## First Domino: ${r.first.title}\n${money(r.first.monthly_cost, r.currency)}/month today (${r.first.cost_method.replace(/_/g, ' ')}, confidence ${r.first.cost_confidence}). Path: ${r.first.tools.map((t) => `${t.name} via ${t.via ?? t.path.replace(/_/g, ' ')}`).join(', ') || 'custom build'}. Pattern: ${r.first.pattern.replace(/_/g, ' ')}.\n${r.first.guardrails.map((g) => `- ${g}`).join('\n')}` : '\n_No workflows yet. Answer the interview to build the roadmap._',
-    r.broken.length ? `\n### Fix first\n${r.broken.map((b) => `- **${b.name}** — ${money(b.monthly_cost, r.currency)}/mo in rework`).join('\n')}\n` : '',
+    r.first ? `\n## First Domino: ${r.first.title}\n${money(r.first.monthly_cost, r.currency)}/month today: ${r.first.cost_basis} (confidence ${r.first.cost_confidence}). Path: ${r.first.tools.map((t) => `${t.name} via ${t.via ?? t.path.replace(/_/g, ' ')}`).join(', ') || 'custom build'}. Pattern: ${r.first.pattern.replace(/_/g, ' ')}.\n${r.first.guardrails.map((g) => `- ${g}`).join('\n')}` : '\n_No workflows yet. Answer the interview to build the roadmap._',
+    r.broken.length ? `\n### Fix first\n${r.broken.map((b) => `- **${b.name}** — ${b.monthly_cost > 0 ? `${money(b.monthly_cost, r.currency)}/mo in rework` : (b.status ?? 'erroring')}`).join('\n')}\n` : '',
     group('ready_today', 'Ready today'), group('orchestrated', 'Orchestrated'), group('custom_or_local_agent', 'Custom / Phase 2-3'),
     r.rateIsPlaceholder ? `\n_Costs use a placeholder rate of $${PLACEHOLDER_HOURLY_RATE}/hour until the owner sets the real one._` : '',
   ].join('\n');

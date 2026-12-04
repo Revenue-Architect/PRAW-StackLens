@@ -6,6 +6,7 @@ import { customSlug } from '../audit/catalog-match';
 import { matcherFor, upsertTool, upsertWorkflow, type CatalogRow } from '../audit/stack';
 import type { BusinessSignals, ProcessMapInput } from '../scanners/business-types';
 import { measureProcess, type MapMetrics } from './math';
+import { updateEstimate } from '../cost/model';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 export type WriteCtx = { auditRunId: string; memberId: string; now: Date; catalog: CatalogRow[]; membersByEmail: Map<string, string> };
@@ -96,6 +97,9 @@ export async function writeBusiness(tx: Tx, w: WriteCtx, provider: string, sig: 
         trigger: `${s.entries30d} items a month reach this step and a person moves them on`, tools: [m.sourceToolSlug], sourceHost: 'cloud_oauth', confidence: 0.85,
         evidence: `${m.name}: ${s.entries30d} in 30 days, median ${s.medianDwellHours ?? '?'} h at this step, ${s.itemsStuck ?? 0} stuck`, frequency: frequencyFor(s.entries30d) });
       await tx.update(schema.discoveredWorkflows).set({ processMapId: mapId }).where(eq(schema.discoveredWorkflows.id, wf.id));
+      await updateEstimate(tx, { ...wf, processMapId: mapId },
+        { measured: { runs_30d: s.entries30d, source: 'process_step', step: s.name, median_dwell_hours: s.medianDwellHours, items_stuck: s.itemsStuck } },
+        { catCategory: new Map(w.catalog.map((c) => [c.slug, c.category])) });
       counts.workflows.add(wf.workflowKey);
     }
   }
@@ -124,6 +128,10 @@ export async function deriveHandoffs(tx: Tx, auditRunId: string, memberId: strin
         tools: [...new Set([...slugs, m.sourceToolSlug])], sourceHost: 'automation_platform', confidence: 0.75,
         evidence: `${a.platformSlug} automation feeds ${m.name}; first step "${first.name}" is moved by people (${perMonth}/month)`, frequency: frequencyFor(perMonth) });
       await tx.update(schema.discoveredWorkflows).set({ processMapId: m.id }).where(eq(schema.discoveredWorkflows.id, wf.id));
+      await updateEstimate(tx, { ...wf, processMapId: m.id }, {
+        measured: { runs_30d: perMonth, source: 'automation_handoff' },
+        ...(a.failedRuns30d ? { automation_failures: { failed_runs_30d: a.failedRuns30d } } : {}),
+      });
       counts?.workflows.add(wf.workflowKey);
     }
   }

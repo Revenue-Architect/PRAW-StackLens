@@ -10,6 +10,7 @@ import { handleUploadPost } from '../../lib/uploads/routes';
 import { runInline, setJobRunner } from '../../lib/jobs/queue';
 import { call, mcpClient, newUser } from '../helpers';
 import { fakeProvider } from '../scanners/fixtures';
+import { n8nWorkflowSchema } from '../../lib/handoff/n8n-schema';
 import { automationFixture, docusignFixture, googleAdminFixture, hubspotFixture, mergeFakes, NOW, zendeskFixture } from '../scanners/business-fixtures';
 
 const ACCT = '0b1d2c3e-4f50-6172-8394-a5b6c7d8e9f0';
@@ -148,6 +149,40 @@ describe('business-wide discovery', () => {
     expect((await up.json()).zaps).toBe(1);
     const z9 = (await db().select().from(schema.automationInventory).where(eq(schema.automationInventory.auditRunId, run))).find((a) => a.externalId === 'z9')!;
     expect(z9).toMatchObject({ platformSlug: 'zapier', source: 'history_upload', runs30d: 2, failedRuns30d: 1, status: 'erroring' });
+
+    // Milestone 5: measured workflows are priced, the roadmap leads with cost and a Fix first group, and the
+    // First Domino turns into a build export with a 10-run, 24-hour shadow test.
+    const pm = await call(oc, 'get_process_map', { audit_run_id: run });
+    expect(pm.structuredContent.process_maps.length).toBe(3);
+    expect(pm.structuredContent.automations[0].status).toBe('erroring');
+    expect(pm.content[0].text).toContain('moved by people');
+    expect((await call(oc, 'get_process_map', { audit_run_id: run, kind: 'automation' })).structuredContent.process_maps).toEqual([]);
+
+    const rm = (await call(oc, 'build_integration_roadmap', { audit_run_id: run })).structuredContent;
+    expect(rm.first_domino.monthly_cost).toBeGreaterThan(0);
+    expect(rm.first_domino.cost_method).toBe('measured_volume');
+    expect(rm.first_domino.cost_basis).toMatch(/a month \(counted\) × \d+ min \(typical for this kind of step\) at \$50\/h \(placeholder\)/);
+    const costs = rm.workflow_costs.map((c: any) => c.monthly_cost);
+    expect(costs).toEqual([...costs].sort((a: number, b: number) => b - a));
+    expect(rm.broken_automations.map((b: any) => b.name)).toEqual(expect.arrayContaining(['Invoice reminders']));
+    expect(rm.summary_markdown).toContain('### Fix first');
+    const followUp = rm.workflow_costs.find((c: any) => c.title.startsWith('Follow up after'));
+    expect(followUp.basis).toContain('+ 0.5 h rework'); // 2 failed Make runs × 15 min
+
+    const h = (await call(oc, 'generate_automation_handoff', { audit_run_id: run })).structuredContent;
+    expect(h).toMatchObject({ workflow_title: rm.first_domino.title, build_target: 'native_connector', export_format: 'codex_prompt_md' });
+    expect(h.shadow_test).toMatchObject({ runs_required: 10, time_limit_hours: 24 });
+    expect(h.export_payload).toContain('## Shadow test (10 runs within 24 hours)');
+    const n8n = (await call(oc, 'generate_automation_handoff', { audit_run_id: run, build_target: 'n8n' })).structuredContent;
+    expect(n8nWorkflowSchema.safeParse(JSON.parse(n8n.export_payload)).success).toBe(true);
+    const mk = (await call(oc, 'generate_automation_handoff', { audit_run_id: run, build_target: 'make' })).structuredContent;
+    expect(JSON.parse(mk.export_payload).flow[0].module).toBe('gateway:CustomWebHook');
+    const zp = (await call(oc, 'generate_automation_handoff', { audit_run_id: run, build_target: 'zapier' })).structuredContent;
+    expect(zp.export_payload).toContain('1. **Trigger — Zendesk**');
+    expect(zp.export_payload).toContain('Human in the Loop by Zapier');
+    const saved = await db().select().from(schema.automationHandoffs).where(eq(schema.automationHandoffs.auditRunId, run));
+    expect(saved.map((x) => x.buildTarget).sort()).toEqual(['make', 'n8n', 'native_connector', 'zapier']);
+    expect(saved.every((x) => x.status === 'exported' && x.shadowRunsRequired === 10)).toBe(true);
   });
 
   it('members cannot run admin scans, and n8n URLs that point inside a network are refused', async () => {

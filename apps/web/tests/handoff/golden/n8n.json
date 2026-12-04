@@ -1,0 +1,359 @@
+{
+  "name": "StackLens: Move Sales Pipeline deals past \"Appointment scheduled\"",
+  "nodes": [
+    {
+      "id": "75bfd7bb-9355-5f20-b704-5918812f39e1",
+      "name": "When: HubSpot CRM",
+      "type": "n8n-nodes-base.hubspotTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {},
+      "notes": "A Sales Pipeline item reaches \"Appointment scheduled\"",
+      "notesInFlow": true
+    },
+    {
+      "id": "39733702-3980-553e-b21c-b9f202d8b0d0",
+      "name": "Shadow mode",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f2862ff6-b0b0-5971-98af-c6776dc6e04a",
+              "name": "shadow",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "08cef529-ef0d-5387-b932-27dca6b77832",
+      "name": "1. HubSpot CRM: deals read",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {},
+      "notes": "Fetch the full record that fired the trigger",
+      "notesInFlow": true
+    },
+    {
+      "id": "4ede760a-3ae9-5fcc-8fdb-3e4ca336b754",
+      "name": "2. QuickBooks Online: customers read",
+      "type": "n8n-nodes-base.quickbooks",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {},
+      "notes": "Look up the matching record in QuickBooks Online",
+      "notesInFlow": true
+    },
+    {
+      "id": "32b74e84-25fa-5837-94e6-f9ab5b0a4008",
+      "name": "3. AI step: draft update",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "resource": "text",
+        "operation": "message",
+        "modelId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You prepare one step of \"Move Sales Pipeline deals past \"Appointment scheduled\"\". Draft what a person would do to move it to \"Qualified to buy\". Reply as JSON: {\"summary\": one line for the approver, \"changes\": the exact field changes}. Never invent values that are not in the record. Do not use or repeat: bank details.\n\nRecord:\n{{ JSON.stringify($json) }}"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "notes": "Draft what a person would do to move it to \"Qualified to buy\"",
+      "notesInFlow": true
+    },
+    {
+      "id": "6e30f34a-bd11-5000-8656-ed8811000b86",
+      "name": "Prepare update",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "151846cb-6329-5fec-84cf-2bff20407186",
+              "name": "record_id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "c8e1bcee-dc3f-5aee-ad9a-5d6f60c04b0c",
+              "name": "next_stage",
+              "value": "Qualified to buy",
+              "type": "string"
+            },
+            {
+              "id": "4e1eb914-e1c1-5419-b4f1-5876c4de6c3b",
+              "name": "summary",
+              "value": "={{ $json.message.content.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "87f950c7-b165-57ac-9b0f-3fe13762cafa",
+              "name": "changes",
+              "value": "={{ $json.message.content.changes }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Fields the next steps use",
+      "notesInFlow": true
+    },
+    {
+      "id": "76e06580-6db2-56fc-bfed-f6ad4ae59ac3",
+      "name": "4. Dana (owner): approve draft",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "operation": "sendAndWait",
+        "fromEmail": "",
+        "sendTo": "",
+        "subject": "Approve: Move Sales Pipeline deals past \"Appointment scheduled\"",
+        "message": "={{ $json.summary }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double"
+          }
+        }
+      },
+      "notes": "Dana (owner) approves or rejects the draft",
+      "notesInFlow": true
+    },
+    {
+      "id": "94449344-0940-527b-85bc-d27266e268f7",
+      "name": "Shadow mode on?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ed4fc05b-2667-5422-8d0f-ecf33d24de15",
+              "leftValue": "={{ $('Shadow mode').item.json.shadow }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3b1037d6-1db5-5330-a741-a0c67bacf98b",
+      "name": "Log draft only (shadow)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        200
+      ],
+      "parameters": {},
+      "notes": "Shadow test: compare this draft with what the person did",
+      "notesInFlow": true
+    },
+    {
+      "id": "d705aa11-d795-53a3-a202-994a2a0009b9",
+      "name": "5. QuickBooks Online: invoices create",
+      "type": "n8n-nodes-base.quickbooks",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {},
+      "notes": "Apply the approved change in QuickBooks Online",
+      "notesInFlow": true
+    },
+    {
+      "id": "a5c85ae8-ebca-5042-8eb9-4579f1d22ba6",
+      "name": "6. Run log: log run",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {},
+      "notes": "Record input, draft, decision and any write with the previous value",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "When: HubSpot CRM": {
+      "main": [
+        [
+          {
+            "node": "Shadow mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shadow mode": {
+      "main": [
+        [
+          {
+            "node": "1. HubSpot CRM: deals read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. HubSpot CRM: deals read": {
+      "main": [
+        [
+          {
+            "node": "2. QuickBooks Online: customers read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. QuickBooks Online: customers read": {
+      "main": [
+        [
+          {
+            "node": "3. AI step: draft update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. AI step: draft update": {
+      "main": [
+        [
+          {
+            "node": "Prepare update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare update": {
+      "main": [
+        [
+          {
+            "node": "4. Dana (owner): approve draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Dana (owner): approve draft": {
+      "main": [
+        [
+          {
+            "node": "Shadow mode on?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shadow mode on?": {
+      "main": [
+        [
+          {
+            "node": "Log draft only (shadow)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "5. QuickBooks Online: invoices create",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. QuickBooks Online: invoices create": {
+      "main": [
+        [
+          {
+            "node": "6. Run log: log run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "stacklens": {
+      "workflow_id": "3f1d2c4b-5a69-4788-9a0b-1c2d3e4f5a6b",
+      "shadow_runs_required": 10
+    }
+  }
+}

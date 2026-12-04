@@ -5,7 +5,7 @@ import type { ConfidenceScores, Dimension, RiskTier } from '../db/schema';
 import { UserFacingError } from '../audit/errors';
 import { canAdminister, type MemberContext } from '../audit/members';
 import { activeWorkflows, isHighRisk, loadCatalog, recordNamedTool, upsertWorkflow, workflowKey, type CatalogRow } from '../audit/stack';
-import { upsertSelfReportedEstimate } from '../cost/self-reported';
+import { recomputeRun, updateEstimate } from '../cost/model';
 import { scoreConfidence, allReady, type ConfidenceFacts } from './confidence';
 import { planNextBatch, QUESTION_BUDGET, type IssuedTurn } from './planner';
 import { ANSWERS, byKey, type PlannerView, type QuestionKey } from './questions';
@@ -17,12 +17,15 @@ async function loadState(tx: Tx | Db, run: Run) {
   const catalog = await loadCatalog(tx);
   const bySlug = new Map(catalog.map((c) => [c.slug, c]));
   const tools = await tx.select().from(schema.discoveredTools).where(eq(schema.discoveredTools.auditRunId, run.id)).orderBy(schema.discoveredTools.createdAt);
-  const workflows = await activeWorkflows(tx, run.id);
+  const wfsRaw = await activeWorkflows(tx, run.id);
   const turns = await tx.select().from(schema.interviewTurns).where(eq(schema.interviewTurns.auditRunId, run.id)).orderBy(schema.interviewTurns.questionNumber);
-  const estimates = workflows.length
-    ? await tx.select().from(schema.workflowCostEstimates).where(inArray(schema.workflowCostEstimates.workflowId, workflows.map((w) => w.id)))
+  const estimates = wfsRaw.length
+    ? await tx.select().from(schema.workflowCostEstimates).where(inArray(schema.workflowCostEstimates.workflowId, wfsRaw.map((w) => w.id)))
     : [];
   const estBy = new Map(estimates.map((e) => [e.workflowId, e]));
+  // Biggest first: the economics questions go to the workflows that cost the most hours (measured volume counts).
+  const hoursOf = (w: (typeof wfsRaw)[number]) => Number(estBy.get(w.id)?.monthlyHours ?? (w.weeklyHoursEst !== null ? Number(w.weeklyHoursEst) * 4.33 : -1));
+  const workflows = wfsRaw.map((w, i) => ({ w, i })).sort((a, b) => hoursOf(b.w) - hoursOf(a.w) || a.i - b.i).map((x) => x.w);
   const [ws] = await tx.select().from(schema.workspaces).where(eq(schema.workspaces.id, run.workspaceId));
   const [{ maps }] = await tx.select({ maps: sql<number>`count(*)::int` }).from(schema.processMaps).where(eq(schema.processMaps.auditRunId, run.id));
   const [{ autos }] = await tx.select({ autos: sql<number>`count(*)::int` }).from(schema.automationInventory)
@@ -66,7 +69,10 @@ async function loadState(tx: Tx | Db, run: Run) {
       slug: t.canonicalSlug, name: t.displayName, riskTier: t.riskTier, verification: t.verificationStatus,
       highRisk: isHighRisk(bySlug.get(t.canonicalSlug)),
     })),
-    workflows: workflows.map((w) => ({ key: w.workflowKey, title: w.title, hasEconomics: w.painScore !== null && w.weeklyHoursEst !== null })),
+    workflows: workflows.map((w) => {
+      const m = (estBy.get(w.id)?.inputsJson as { measured?: { runs_30d: number } } | undefined)?.measured;
+      return { key: w.workflowKey, title: w.title, hasEconomics: w.painScore !== null && w.weeklyHoursEst !== null && estBy.get(w.id)?.minutesSource === 'interview', ...(m ? { measuredPerMonth: m.runs_30d } : {}) };
+    }),
     answeredKeys: answered,
   };
   return { facts, view, turns, workflows, tools, catalog, ws };
@@ -228,23 +234,24 @@ async function applyAnswer(tx: Tx, ctx: MemberContext, run: Run, catalog: Catalo
       for (const item of v.items) {
         const wf = await wfByKey(item.workflow_key);
         if (!wf) continue;
-        const weekly = Math.min(999.99, Math.round((item.runs_per_week * item.minutes_per_run / 60) * 100) / 100);
-        const freq = item.runs_per_week >= 5 ? 'daily' : item.runs_per_week >= 1 ? 'weekly' : item.runs_per_week >= 0.5 ? 'biweekly' : item.runs_per_week > 0 ? 'monthly' : 'ad_hoc';
-        await tx.update(schema.discoveredWorkflows).set({ painScore: item.pain, weeklyHoursEst: String(weekly), estimatedFrequency: freq, updatedAt: new Date() })
-          .where(eq(schema.discoveredWorkflows.id, wf.id));
-        await upsertSelfReportedEstimate(tx, run.workspaceId, wf, { runsPerWeek: item.runs_per_week, minutesPerRun: item.minutes_per_run });
+        // Measured workflows only need minutes; runs come from the scan.
+        const r = item.runs_per_week;
+        const freq = r === undefined ? wf.estimatedFrequency : r >= 5 ? 'daily' : r >= 1 ? 'weekly' : r >= 0.5 ? 'biweekly' : r > 0 ? 'monthly' : 'ad_hoc';
+        const patch = { painScore: item.pain, estimatedFrequency: freq, ...(r !== undefined ? { weeklyHoursEst: String(Math.min(999.99, Math.round((r * item.minutes_per_run / 60) * 100) / 100)) } : {}) };
+        await tx.update(schema.discoveredWorkflows).set({ ...patch, updatedAt: new Date() }).where(eq(schema.discoveredWorkflows.id, wf.id));
+        await updateEstimate(tx, { ...wf, ...patch }, { interview: { runs_per_week: r, minutes_per_run: item.minutes_per_run } });
       }
       break;
     case 'rework':
       for (const item of v.items) {
         const wf = await wfByKey(item.workflow_key);
-        if (wf) await upsertSelfReportedEstimate(tx, run.workspaceId, wf, { reworkHoursMonth: Math.round(item.fixes_per_month * item.minutes_per_fix / 60 * 100) / 100 });
+        if (wf) await updateEstimate(tx, wf, { interview: { rework_hours_month: Math.round(item.fixes_per_month * item.minutes_per_fix / 60 * 100) / 100 } });
       }
       break;
     case 'hourly_rate': {
       await tx.update(schema.workspaces).set({ defaultHourlyRate: v.hourly_rate.toFixed(2), ...(v.currency ? { currency: v.currency.toUpperCase() } : {}) })
         .where(eq(schema.workspaces.id, run.workspaceId));
-      for (const wf of await activeWorkflows(tx, run.id)) await upsertSelfReportedEstimate(tx, run.workspaceId, wf, {});
+      await recomputeRun(tx, run.id, run.workspaceId);
       break;
     }
     case 'risk_tiers': {

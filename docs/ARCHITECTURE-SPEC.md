@@ -251,6 +251,7 @@ confidence       = 0.9 measured volume + interview minutes; 0.7 measured volume 
 
 - Category default minutes live in a versioned table shipped with the catalog and are always labeled as estimates.
 - The roadmap shows each cost with its method and confidence so the user sees what it rests on.
+- Implementation notes (Milestone 5, 2026-12-04): measured dwell is stored in `inputs_json` but never used as minutes, because dwell is waiting time, not work time. Frequency-only workflows priced with default minutes get confidence 0.3. Defaults live in `apps/web/data/category-default-minutes.json` (versioned). Failed automation runs add 15 minutes of rework each unless the interview gives a rework figure. The roadmap re-prices every workflow on each build, ranks by `monthly_cost`, and picks the First Domino by ROI among non-custom items.
 
 ## 11. Automation Handoff
 

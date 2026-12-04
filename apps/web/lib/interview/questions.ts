@@ -5,7 +5,7 @@ import type { Dimension } from '../db/schema';
 
 export type PlannerView = {
   tools: { slug: string; name: string; riskTier: string; highRisk: boolean; verification: string }[];
-  workflows: { key: string; title: string; hasEconomics: boolean }[];
+  workflows: { key: string; title: string; hasEconomics: boolean; measuredPerMonth?: number }[];
   answeredKeys: Set<string>;
 };
 
@@ -34,7 +34,7 @@ export const ANSWERS = {
   workflow_economics: z.object({
     items: z.array(z.object({
       workflow_key: z.string(),
-      runs_per_week: z.number().min(0).max(10000),
+      runs_per_week: z.number().min(0).max(10000).optional(),
       minutes_per_run: z.number().min(0).max(1440),
       pain: z.number().int().min(1).max(5),
     })).min(1).max(5),
@@ -122,7 +122,15 @@ export const BANK: QuestionDef[] = [
   {
     key: 'workflow_economics', dimension: 'impact',
     available: (v) => v.workflows.length > 0,
-    text: (v) => `For ${list(v.workflows.slice(0, 3).map((w) => w.title))}: how many times a week does each happen, how many minutes does each take, and how painful is it (1-5)?`,
+    text: (v) => {
+      const top = v.workflows.slice(0, 3);
+      const measured = top.filter((w) => w.measuredPerMonth);
+      const asked = top.filter((w) => !w.measuredPerMonth);
+      return [
+        measured.length ? `We counted ${list(measured.map((w) => `${w.title} (${w.measuredPerMonth} a month)`))}: how many minutes does each one take a person, and how painful is it (1-5)?` : '',
+        asked.length ? `For ${list(asked.map((w) => w.title))}: how many times a week does each happen, how many minutes does each take, and how painful is it (1-5)?` : '',
+      ].filter(Boolean).join(' ');
+    },
     schema: (v) => withEnum(json(ANSWERS.workflow_economics), ['properties', 'items', 'items', 'properties', 'workflow_key'],
       v.workflows.slice(0, 5).map((w) => w.key), v.workflows.slice(0, 5).map((w) => w.title)),
   },

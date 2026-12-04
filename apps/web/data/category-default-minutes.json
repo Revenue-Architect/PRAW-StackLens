@@ -1,0 +1,30 @@
+{
+  "version": "2026-12-04",
+  "note": "Minutes a person spends per run when nobody has told us. Always shown as estimates; an interview answer replaces them.",
+  "by_step": {
+    "crm_pipeline": 6,
+    "ticket_queue": 12,
+    "approval_chain": 8,
+    "project_board": 10,
+    "automation_handoff": 5
+  },
+  "by_category": {
+    "accounting": 10,
+    "automation": 5,
+    "comms": 4,
+    "crm": 6,
+    "database": 8,
+    "dev": 15,
+    "docs": 10,
+    "ecommerce": 6,
+    "esign": 8,
+    "field_service": 12,
+    "hr": 10,
+    "marketing": 8,
+    "pm": 8,
+    "productivity": 6,
+    "support": 12
+  },
+  "generic": 10,
+  "minutes_per_failed_run_fix": 15
+}

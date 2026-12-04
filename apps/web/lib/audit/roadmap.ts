@@ -1,7 +1,7 @@
 // build_integration_roadmap: joins the run's stack, workflows, costs and automations against the catalog.
-import { eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db, schema } from '../db/client';
-import { round2 } from '../cost/self-reported';
+import { recomputeRun, round2 } from '../cost/model';
 import { pickFirstDomino, rankRoadmap, roadmapMarkdown, type Host, type WorkflowIn } from '../mcp/catalog';
 import type { MemberContext } from './members';
 import { requireRun } from './runs';
@@ -16,8 +16,9 @@ export async function buildRoadmap(ctx: MemberContext, input: { audit_run_id: st
     const catalog = await loadCatalog(tx);
     const bySlug = new Map(catalog.map((c) => [c.slug, c]));
     const tools = await tx.select().from(schema.discoveredTools).where(eq(schema.discoveredTools.auditRunId, run.id));
+    // Re-price every workflow first: the rate, the defaults table or a scan may have changed since the last estimate.
+    const ests = await recomputeRun(tx, run.id, run.workspaceId);
     const wfs = await activeWorkflows(tx, run.id);
-    const ests = wfs.length ? await tx.select().from(schema.workflowCostEstimates).where(inArray(schema.workflowCostEstimates.workflowId, wfs.map((w) => w.id))) : [];
     const estBy = new Map(ests.map((e) => [e.workflowId, e]));
     const autos = await tx.select().from(schema.automationInventory).where(eq(schema.automationInventory.auditRunId, run.id));
     const rate = ws.defaultHourlyRate !== null ? Number(ws.defaultHourlyRate) : null;
@@ -31,7 +32,7 @@ export async function buildRoadmap(ctx: MemberContext, input: { audit_run_id: st
       return {
         id: w.id, key: w.workflowKey, title: w.title, tools: w.involvedToolSlugs, painScore: w.painScore, riskTier: w.riskTier,
         weeklyHoursEst: w.weeklyHoursEst !== null ? Number(w.weeklyHoursEst) : null,
-        estimate: e ? { monthlyHours: Number(e.monthlyHours), monthlyCost: Number(e.monthlyCost), method: e.method, confidence: Number(e.confidence) } : null,
+        estimate: e ? { monthlyHours: Number(e.monthlyHours), monthlyCost: Number(e.monthlyCost), method: e.method, confidence: Number(e.confidence), basis: costBasis(e, ws.currency) } : null,
       };
     });
     const items = rankRoadmap({
@@ -60,7 +61,7 @@ export async function buildRoadmap(ctx: MemberContext, input: { audit_run_id: st
 
     const workflow_costs = items.filter((i) => i.cost_method !== 'unpriced').map((i) => ({
       workflow_id: i.workflow_id, title: i.title, monthly_hours: i.monthly_hours, monthly_cost: i.monthly_cost, currency: ws.currency,
-      method: i.cost_method as 'measured_volume' | 'self_reported' | 'blended', confidence: i.cost_confidence,
+      method: i.cost_method as 'measured_volume' | 'self_reported' | 'blended', confidence: i.cost_confidence, basis: i.cost_basis,
     }));
 
     const summary_markdown = roadmapMarkdown({ first, items, currency: ws.currency, rateIsPlaceholder: rate === null, broken });
@@ -76,4 +77,15 @@ export async function buildRoadmap(ctx: MemberContext, input: { audit_run_id: st
       .where(eq(schema.auditRuns.id, run.id));
     return result;
   });
+}
+
+/** One line saying what a cost rests on, e.g. "42 a month (counted) × 6 min (typical for this kind of step) at $50/h (placeholder)". */
+export function costBasis(e: typeof schema.workflowCostEstimates.$inferSelect, currency: string) {
+  const i = e.inputsJson as { runs_source?: string; rate_source?: string };
+  const runs = i.runs_source?.startsWith('measured') ? 'counted' : i.runs_source === 'frequency' ? 'from how often it happens' : 'as told';
+  const mins = e.minutesSource === 'interview' ? 'as told' : 'typical for this kind of step';
+  const rate = i.rate_source === 'placeholder' ? 'placeholder' : i.rate_source === 'member' ? "owner's rate" : 'team rate';
+  const cur = currency === 'USD' ? '$' : `${currency} `;
+  const rework = Number(e.failureReworkHoursMonth) > 0 ? ` + ${Number(e.failureReworkHoursMonth)} h rework` : '';
+  return `${Number(e.runsPerMonth)} a month (${runs}) × ${Number(e.minutesPerRun)} min (${mins})${rework} at ${cur}${Number(e.hourlyRate)}/h (${rate})`;
 }
