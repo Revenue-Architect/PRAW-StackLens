@@ -68,7 +68,7 @@ The attached ZIP matched the six source files under `plugin-chatgpt/` before thi
 | Where | State |
 | --- | --- |
 | `plugin-chatgpt/plugin.json` | Listing, support, privacy and terms URLs use `https://stacklens.agenticworks.ca`. `demo_recording_url` is `https://stacklens.agenticworks.ca/demo.mp4`. The developer name is the verified individual. |
-| `plugin-chatgpt/mcp.json` | `https://stacklens.agenticworks.ca/mcp` |
+| `plugin-chatgpt/mcp.json` | `https://stacklens.agenticworks.ca/mcp`. The portal rejected the upload until `authorizationUrl` and `tokenUrl` were listed, although its docs call them optional. |
 | `plugin-chatgpt/assets/logo.png` | Replaced the starter-pack artwork. |
 | Server settings | See [DEPLOY.md](DEPLOY.md). |
 | `apps/web/lib/handoff/exporters.ts` | Generated templates can contain `api.example.invalid`, `APPROVAL_WEBHOOK_URL`, empty model and email values and an unset Make webhook. Connect and map those fields per workflow. |

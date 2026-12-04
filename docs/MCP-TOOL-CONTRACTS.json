@@ -381,7 +381,7 @@
       "description": "Records counts of work in one system the user agreed to include: stages of a pipeline, queue or job board, recurring tasks, and automations already running. The system can be anything a business runs on, such as an app, a legacy program, a spreadsheet, a shared inbox or paper. Send stage names, task names and counts only, never customer names, record contents or message text. Sending the same item again replaces its counts.",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
+        "destructiveHint": true,
         "openWorldHint": false
       },
       "inputSchema": {

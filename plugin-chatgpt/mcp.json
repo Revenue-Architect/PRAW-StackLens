@@ -8,7 +8,9 @@
         "com.openai": {
           "auth": {
             "type": "oauth",
-            "client": { "mode": "cimd" }
+            "client": { "mode": "cimd" },
+            "authorizationUrl": "https://stacklens.agenticworks.ca/api/oauth/authorize",
+            "tokenUrl": "https://stacklens.agenticworks.ca/api/oauth/token"
           }
         }
       }
