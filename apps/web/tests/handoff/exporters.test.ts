@@ -62,6 +62,22 @@ describe('handoff exporters', () => {
     expect(JSON.stringify(setNode.parameters)).toContain('={{ $json.id }}');
   });
 
+  it('preserves trigger fields, checks approval before writing, and maps only permitted AI inputs', () => {
+    const n8n = toN8n(spec);
+    expect(n8n.nodes.find((n) => n.name === 'Shadow mode')?.parameters).toMatchObject({ includeOtherFields: true });
+    const gate = n8n.nodes.find((n) => n.name === 'Shadow mode on?')!;
+    expect(JSON.stringify(gate.parameters)).toContain('json.shadow !== false || $json.data?.approved !== true');
+    expect(JSON.stringify(n8n.nodes.find((n) => n.type.endsWith('.openAi')))).toContain('JSON.stringify($json.stacklens_ai_input ?? {})');
+    const make = JSON.parse(exportHandoff(spec, 'make_blueprint_json'));
+    const router = make.flow.find((m: any) => m.module === 'builtin:BasicRouter');
+    expect(router.routes[1].flow[0].filter.conditions).toEqual([[
+      { a: expect.stringMatching(/\.shadow\}\}$/), o: 'text:equal', b: 'false' },
+      { a: expect.stringMatching(/\.data\.approved\}\}$/), o: 'text:equal', b: 'true' },
+    ]]);
+    expect(JSON.stringify(make.flow.find((m: any) => m.module === 'openai-gpt-3:CreateCompletion'))).toContain('.data.stacklens_ai_input');
+    expect(exportHandoff(spec, 'zapier_steps_md')).toContain('and the approval step returned Approved');
+  });
+
   it('draft-and-review exports never write, and an unknown trigger app becomes a webhook', () => {
     const s = buildSpec(facts({ item: item({ pattern: 'draft_and_review', tools: [{ slug: 'custom:acme', name: 'Acme', path: 'custom_build', risk_tier: 'read_only' }] }),
       trigger: { kind: 'named', pattern: 'A quote is requested' } }), 'n8n');

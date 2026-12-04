@@ -64,7 +64,7 @@
         "messages": [
           {
             "role": "user",
-            "content": "You prepare one step of \"Move Sales Pipeline deals past \"Appointment scheduled\"\". Draft what a person would do to move it to \"Qualified to buy\". Reply as JSON: {\"summary\": one line for the approver, \"changes\": the exact field changes}. Never invent values that are not in the record. Do not use or repeat: bank details.\n\nRecord: {{2.data}}"
+            "content": "You prepare one step of \"Move Sales Pipeline deals past \"Appointment scheduled\"\". Draft what a person would do to move it to \"Qualified to buy\". Reply as JSON: {\"summary\": one line for the approver, \"changes\": the exact field changes}. Never invent values that are not in the record. Do not use or repeat: bank details.\n\nRecord: {{2.data.stacklens_ai_input}}"
           }
         ]
       },
@@ -72,7 +72,7 @@
         "designer": {
           "x": 900,
           "y": 0,
-          "name": "3. AI step: draft update"
+          "name": "Map permitted fields into stacklens_ai_input"
         }
       }
     },
@@ -138,6 +138,7 @@
       "mapper": {
         "url": "{{APPROVAL_WEBHOOK_URL}}",
         "method": "post",
+        "parseResponse": true,
         "bodyType": "raw",
         "contentType": "application/json",
         "data": "{\"text\":\"Approve: {{6.summary}}\"}"
@@ -220,12 +221,17 @@
                 }
               },
               "filter": {
-                "name": "Shadow mode off",
+                "name": "Ready to write",
                 "conditions": [
                   [
                     {
                       "a": "{{6.shadow}}",
-                      "o": "text:notequal",
+                      "o": "text:equal",
+                      "b": "false"
+                    },
+                    {
+                      "a": "{{7.data.approved}}",
+                      "o": "text:equal",
                       "b": "true"
                     }
                   ]

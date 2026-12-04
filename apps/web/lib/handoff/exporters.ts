@@ -28,7 +28,7 @@ const N8N_APP: Record<string, { node: string; trigger?: string }> = {
   notion: { node: 'notion', trigger: 'notionTrigger' }, airtable: { node: 'airtable', trigger: 'airtableTrigger' }, trello: { node: 'trello', trigger: 'trelloTrigger' },
   stripe: { node: 'stripe', trigger: 'stripeTrigger' }, shopify: { node: 'shopify', trigger: 'shopifyTrigger' }, xero: { node: 'xero' },
   quickbooks: { node: 'quickbooks' }, mailchimp: { node: 'mailchimp', trigger: 'mailchimpTrigger' }, clickup: { node: 'clickUp', trigger: 'clickUpTrigger' },
-  'monday-com': { node: 'mondayCom' }, docusign: { node: 'httpRequest' },
+  monday: { node: 'mondayCom' }, 'monday-com': { node: 'mondayCom' }, docusign: { node: 'httpRequest' },
 };
 const VERSIONS: Record<string, number> = { openAi: 1.8, httpRequest: 4.2, webhook: 2, scheduleTrigger: 1.2, set: 3.4, if: 2.2, noOp: 1, slack: 2.3, emailSend: 2.1 };
 
@@ -56,13 +56,16 @@ export function toN8n(spec: BuildSpec): N8nWorkflow {
       : add(`When: ${t.app_name}`, 'n8n-nodes-base.webhook', { httpMethod: 'POST', path: spec.workflow_key.replace(/[^a-z0-9]+/gi, '-').slice(0, 60).toLowerCase(), responseMode: 'onReceived' }, 0, 0, t.detail);
   if (t.app !== 'manual' && !known?.trigger) nodes[0].webhookId = stableUuid(spec.workflow_id, 'webhook');
   // Shadow switch: on for the 10-run shadow test, off to go live.
-  link(prev, (prev = add('Shadow mode', 'n8n-nodes-base.set', assignments({ shadow: true }), 220)));
+  link(prev, (prev = add('Shadow mode', 'n8n-nodes-base.set', { ...assignments({ shadow: true }), includeOtherFields: true }, 220)));
 
   let x = 440;
   let shadowGate: string | null = null;
   for (const s of spec.steps) {
     if (s.kind === 'write' && !shadowGate) {
-      shadowGate = add('Shadow mode on?', 'n8n-nodes-base.if', ifTrue('={{ $(\'Shadow mode\').item.json.shadow }}'), x);
+      const skipWrite = spec.pattern === 'approve_then_write'
+        ? "={{ $('Shadow mode').first().json.shadow !== false || $json.data?.approved !== true }}"
+        : "={{ $('Shadow mode').first().json.shadow !== false }}";
+      shadowGate = add('Shadow mode on?', 'n8n-nodes-base.if', ifTrue(skipWrite), x, 0, 'Write only with shadow mode off and any required approval granted.');
       link(prev, shadowGate);
       const log = add('Log draft only (shadow)', 'n8n-nodes-base.noOp', {}, x + 220, 200, 'Shadow test: compare this draft with what the person did');
       link(shadowGate, log, 0);
@@ -73,10 +76,11 @@ export function toN8n(spec: BuildSpec): N8nWorkflow {
       continue;
     }
     if (s.kind === 'draft') {
+      const record = spec.never_send_to_ai.length ? '$json.stacklens_ai_input ?? {}' : '$json';
       const ai = add(label(s), '@n8n/n8n-nodes-langchain.openAi', {
         resource: 'text', operation: 'message', modelId: { __rl: true, value: '', mode: 'list' },
-        messages: { values: [{ content: `=${draftPrompt(spec, s)}\n\nRecord:\n{{ JSON.stringify($json) }}` }] }, jsonOutput: true, options: {},
-      }, x, 0, s.detail);
+        messages: { values: [{ content: `=${draftPrompt(spec, s)}\n\nRecord:\n{{ JSON.stringify(${record}) }}` }] }, jsonOutput: true, options: {},
+      }, x, 0, draftNote(spec, s));
       link(prev, ai);
       x += 220;
       const mapped = add('Prepare update', 'n8n-nodes-base.set', assignments(n8nMapping(s.mapping ?? {})), x, 0, 'Fields the next steps use');
@@ -85,7 +89,7 @@ export function toN8n(spec: BuildSpec): N8nWorkflow {
       continue;
     }
     const n = s.kind === 'approval'
-      ? add(label(s), 'n8n-nodes-base.emailSend', { operation: 'sendAndWait', fromEmail: '', sendTo: '', subject: `Approve: ${spec.title}`.slice(0, 120), message: `={{ $json.summary }}`, approvalOptions: { values: { approvalType: 'double' } } }, x, 0, s.detail)
+      ? add(label(s), 'n8n-nodes-base.emailSend', { operation: 'sendAndWait', fromEmail: '', toEmail: '', subject: `Approve: ${spec.title}`.slice(0, 120), message: `={{ $json.summary }}`, approvalOptions: { values: { approvalType: 'double' } } }, x, 0, s.detail)
         : s.kind === 'log' ? add(label(s), 'n8n-nodes-base.noOp', {}, x, 0, s.detail)
           : add(label(s), appNode(s.app), appParams(s), x, 0, s.detail);
     link(prev, n);
@@ -104,6 +108,9 @@ export function draftPrompt(spec: BuildSpec, s: SpecStep) {
   return [`You prepare one step of "${spec.title}". ${s.detail}.`, 'Reply as JSON: {"summary": one line for the approver, "changes": the exact field changes}.',
     'Never invent values that are not in the record.', ...(spec.never_send_to_ai.length ? [`Do not use or repeat: ${spec.never_send_to_ai.join(', ')}.`] : [])].join(' ');
 }
+const draftNote = (spec: BuildSpec, s: SpecStep) => spec.never_send_to_ai.length
+  ? `${s.detail}. Map only permitted fields into stacklens_ai_input before the AI step.`
+  : s.detail;
 
 const label = (s: SpecStep) => `${s.n}. ${s.app_name}: ${s.action}`.slice(0, 80);
 const appNode = (app: string) => `n8n-nodes-base.${N8N_APP[app]?.node ?? 'httpRequest'}`;
@@ -131,6 +138,7 @@ export function toMake(spec: BuildSpec) {
     ({ id: id++, module, version: MAKE_VERSIONS[module] ?? 1, parameters, mapper, metadata: { designer: { x: (id - 2) * 300, y: 0, name } }, ...extra });
   let parsedId = 0;
   let setId = 0;
+  let approvalId: number | undefined;
   const v = (name: string) => (setId ? `{{${setId}.${name}}}` : `{{${name}}}`);
   // Spec placeholders → Make mapping: trigger/record fields from the webhook bundle (1), draft fields from Parse JSON.
   const mk = (m: Record<string, string>) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k,
@@ -141,23 +149,30 @@ export function toMake(spec: BuildSpec) {
   for (const s of spec.steps) {
     if (s.kind === 'write') { writes.push(mod('http:ActionSendData', label(s), { url: `https://api.example.invalid/${s.app}/{{1.id}}`, method: 'patch', bodyType: 'raw', contentType: 'application/json', data: JSON.stringify(mk(s.mapping ?? {})) })); continue; }
     if (s.kind === 'draft') {
-      flow.push(mod('openai-gpt-3:CreateCompletion', label(s), { select: 'chat', model: '', response_format: 'json_object', messages: [{ role: 'user', content: `${draftPrompt(spec, s)}\n\nRecord: {{${firstRead ?? 1}.data}}` }] }));
+      const record = spec.never_send_to_ai.length ? 'data.stacklens_ai_input' : 'data';
+      flow.push(mod('openai-gpt-3:CreateCompletion', spec.never_send_to_ai.length ? 'Map permitted fields into stacklens_ai_input' : label(s),
+        { select: 'chat', model: '', response_format: 'json_object', messages: [{ role: 'user', content: `${draftPrompt(spec, s)}\n\nRecord: {{${firstRead ?? 1}.${record}}}` }] }));
       parsedId = id;
       flow.push(mod('json:ParseJSON', 'Read AI reply', { json: `{{${id - 1}.result}}` }));
       setId = id;
       flow.push(mod('util:SetVariables', 'Prepare update', { scope: 'roundtrip', variables: [{ name: 'shadow', value: 'true' }, ...Object.entries(mk(s.mapping ?? {})).map(([name, value]) => ({ name, value }))] }));
     }
-    else if (s.kind === 'approval') flow.push(mod('http:ActionSendData', label(s), { url: '{{APPROVAL_WEBHOOK_URL}}', method: 'post', bodyType: 'raw', contentType: 'application/json', data: `{"text":"Approve: ${v('summary')}"}` }));
+    else if (s.kind === 'approval') {
+      approvalId = id;
+      flow.push(mod('http:ActionSendData', label(s), { url: '{{APPROVAL_WEBHOOK_URL}}', method: 'post', parseResponse: true, bodyType: 'raw', contentType: 'application/json', data: `{"text":"Approve: ${v('summary')}"}` }));
+    }
     else if (s.kind === 'log') continue;
     else { firstRead ??= id; flow.push(mod('http:ActionSendData', label(s), { url: `https://api.example.invalid/${s.app}/{{1.id}}`, method: 'get' })); }
   }
   const log = (n: string) => mod('util:SetVariable2', n, { name: 'run_log', value: v('summary'), scope: 'roundtrip' });
+  const liveConditions = [{ a: v('shadow'), o: 'text:equal', b: 'false' }];
+  if (approvalId) liveConditions.push({ a: `{{${approvalId}.data.approved}}`, o: 'text:equal', b: 'true' });
   // Router: route 1 logs the draft while shadow mode is on; route 2 writes once it is off. No writes: just log.
   if (!writes.length) flow.push(log('Log draft for review'));
   else flow.push(mod('builtin:BasicRouter', 'Shadow mode?', {}, {}, {
     routes: [
       { flow: [{ ...log('Log draft only (shadow)'), filter: { name: 'Shadow mode on', conditions: [[{ a: v('shadow'), o: 'text:equal', b: 'true' }]] } }] },
-      { flow: [...writes.map((w, i) => (i === 0 ? { ...w, filter: { name: 'Shadow mode off', conditions: [[{ a: v('shadow'), o: 'text:notequal', b: 'true' }]] } } : w)), log('Log run')] },
+      { flow: [...writes.map((w, i) => (i === 0 ? { ...w, filter: { name: 'Ready to write', conditions: [liveConditions] } } : w)), log('Log run')] },
     ],
   }));
   return {
@@ -175,7 +190,7 @@ export function toZapier(spec: BuildSpec) {
   const writes = spec.steps.filter((s) => s.kind === 'write');
   for (const s of spec.steps) {
     if (s.kind === 'write' || s.kind === 'log') continue;
-    if (s.kind === 'draft') lines.push(`${n++}. **ChatGPT (OpenAI): Conversation** — ${draftPrompt(spec, s)} Output fields: ${fields(s)}`);
+    if (s.kind === 'draft') lines.push(`${n++}. **ChatGPT (OpenAI): Conversation** — ${draftPrompt(spec, s)} ${spec.never_send_to_ai.length ? 'Map only permitted fields into the prompt. ' : ''}Output fields: ${fields(s)}`);
     else if (s.kind === 'approval') lines.push(`${n++}. **Human in the Loop by Zapier: Request approval** — ${s.detail}. Assign to ${spec.approver ?? 'the workflow owner'}.`);
     else lines.push(`${n++}. **${s.app_name}: ${s.action}** — ${s.detail}. ${s.mapping ? `Map: ${fields(s)}` : ''}`.trimEnd());
   }
@@ -183,7 +198,8 @@ export function toZapier(spec: BuildSpec) {
     lines.push(`${n++}. **Storage by Zapier: Get value** — key \`stacklens_shadow\``);
     lines.push(`${n++}. **Paths by Zapier**`);
     lines.push(`   - Path A "Shadow mode on" (rule: Storage value \`stacklens_shadow\` is \`true\`): **Storage by Zapier: Set value** — log the draft. Nothing is written.`);
-    lines.push(`   - Path B "Live" (rule: \`stacklens_shadow\` is \`false\`): ${writes.map((s) => `**${s.app_name}: ${s.action}** — ${s.detail}. Map: ${fields(s)}`).join('; then ')}`);
+    const approvalRule = spec.pattern === 'approve_then_write' ? ' and the approval step returned Approved' : '';
+    lines.push(`   - Path B "Live" (rule: \`stacklens_shadow\` is \`false\`${approvalRule}): ${writes.map((s) => `**${s.app_name}: ${s.action}** — ${s.detail}. Map: ${fields(s)}`).join('; then ')}`);
   } else lines.push(`${n++}. **Storage by Zapier: Set value** — log the draft for review. Nothing is written.`);
   return [...lines, '', guardrailBlock(spec), shadowBlock(spec)].join('\n');
 }
