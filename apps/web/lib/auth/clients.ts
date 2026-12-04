@@ -69,10 +69,12 @@ function validateMetadata(meta: Record<string, unknown>): { redirectUris: string
     throw invalidRedirectUri('redirect_uris must be a non-empty array of strings');
   }
   for (const u of redirectUris) if (!isValidRedirectUri(u)) throw invalidRedirectUri(`redirect_uri not allowed: ${u}`);
-  const method = meta.token_endpoint_auth_method ?? 'none';
-  if (method !== 'none') throw invalidClientMetadata('only public clients (token_endpoint_auth_method "none") are supported');
+  // ChatGPT prefers private_key_jwt but lists every method it can use, and picks one our metadata offers: "none" with PKCE.
+  const methods = Array.isArray(meta.token_endpoint_auth_methods_supported) ? meta.token_endpoint_auth_methods_supported : [meta.token_endpoint_auth_method ?? 'none'];
+  if (!methods.includes('none')) throw invalidClientMetadata('only public clients (token_endpoint_auth_method "none") are supported');
   const grants = meta.grant_types === undefined ? ['authorization_code'] : meta.grant_types;
-  if (!Array.isArray(grants) || !grants.includes('authorization_code') || !grants.every((g) => g === 'authorization_code' || g === 'refresh_token')) {
+  // Other grants a client lists are ignored: the token endpoint only serves these two.
+  if (!Array.isArray(grants) || !grants.includes('authorization_code')) {
     throw invalidClientMetadata('unsupported grant_types');
   }
   const name = typeof meta.client_name === 'string' ? meta.client_name.slice(0, 200) : null;

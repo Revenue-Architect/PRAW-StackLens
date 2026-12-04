@@ -110,6 +110,16 @@ describe('OAuth 2.1 authorization server', () => {
     expect((await token(refresh)).status).toBe(200);
   });
 
+  it('accepts the metadata document ChatGPT publishes', async () => {
+    const clientId = 'https://chatgpt.com/oauth/client.json';
+    setCimdFetcher(async (url) => ({ status: 200, body: JSON.stringify({ client_id: url, client_uri: 'https://chatgpt.com/', redirect_uris: [REDIRECT],
+      token_endpoint_auth_method: 'private_key_jwt', token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+      grant_types: ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:jwt-bearer'], response_types: ['code'], client_name: 'ChatGPT',
+      token_endpoint_auth_signing_alg: 'RS256', jwks_uri: 'https://chatgpt.com/oauth/jwks.json' }) }));
+    const { code, v } = await fullFlow(clientId);
+    expect((await token({ grant_type: 'authorization_code', client_id: clientId, code, redirect_uri: REDIRECT, code_verifier: v, resource: RESOURCE })).status).toBe(200);
+  });
+
   it('CIMD primary: fetches the client metadata document and completes the flow', async () => {
     const clientId = 'https://chatgpt.com/oauth/stacklens-client.json';
     let fetches = 0;
