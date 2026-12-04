@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { build } from 'esbuild';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db, schema } from '../../lib/db/client';
 import { loadCatalog } from '../../lib/audit/stack';
 import { writeBusiness } from '../../lib/process/store';
@@ -94,6 +94,15 @@ describe.skipIf(!pw)('Conversation Panel', () => {
     await page.close();
   }, 30_000);
 
+  it('starts on the roadmap when the roadmap opened it, and on the processes when those did', async () => {
+    const { oc, run } = await seed();
+    for (const [tool, tab] of [['build_integration_roadmap', 'Roadmap'], ['get_process_map', 'Processes']]) {
+      const { page, frame } = await openPanel(oc, await oc.callTool({ name: tool, arguments: { audit_run_id: run } }));
+      await frame.getByRole('tab', { name: tab, selected: true }).waitFor({ timeout: 8_000 });
+      await page.close();
+    }
+  }, 30_000);
+
   it('runs the audit end to end from the panel: stack edits, processes, interview, roadmap, handoff', async () => {
     const { oc, run } = await seed();
     const first = await oc.callTool({ name: 'open_audit_panel', arguments: {} });
@@ -154,7 +163,7 @@ describe.skipIf(!pw)('Conversation Panel', () => {
     expect(await frame.locator('.error').count()).toBe(0);
     expect(calls).toContain('submit_interview_answers');
     expect(hadEcon).toBe(1);
-    const [wf] = await db().select().from(schema.discoveredWorkflows).where(eq(schema.discoveredWorkflows.title, 'Move Sales Pipeline deals past "New lead"'));
+    const [wf] = await db().select().from(schema.discoveredWorkflows).where(and(eq(schema.discoveredWorkflows.auditRunId, run), eq(schema.discoveredWorkflows.title, 'Move Sales Pipeline deals past "New lead"')));
     const [est] = await db().select().from(schema.workflowCostEstimates).where(eq(schema.workflowCostEstimates.workflowId, wf.id));
     expect(est).toMatchObject({ method: 'blended', minutesSource: 'interview', minutesPerRun: '20.00', runsPerMonth: '24.00', confidence: '0.90' });
     const turns = await db().select().from(schema.interviewTurns).where(eq(schema.interviewTurns.auditRunId, run));

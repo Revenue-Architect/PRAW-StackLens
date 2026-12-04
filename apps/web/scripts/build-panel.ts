@@ -1,5 +1,5 @@
 // Bundles the Conversation Panel (ui/audit-panel) into one self-contained HTML string for the
-// ui://stacklens/audit-panel-v2.html resource. Run by `pnpm build:panel` and before `next build`.
+// ui://stacklens/audit-panel-v*.html resource. Run by `pnpm build:panel` and before `next build`.
 import { build } from 'esbuild';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';

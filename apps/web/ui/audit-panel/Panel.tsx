@@ -1,7 +1,7 @@
 // StackLens Conversation Panel: a 5-tab cockpit. The next action is always the biggest button on screen.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { App } from '@modelcontextprotocol/ext-apps';
-import { call, isHandoff, isPanelState, isRoadmap, type Handoff, type PanelState, type Roadmap } from './api';
+import { call, isHandoff, isPanelState, isProcessMap, isRoadmap, type Handoff, type PanelState, type Roadmap } from './api';
 import { ProcessesTab, RoadmapTab, SourcesTab, StackTab, InterviewTab, download } from './tabs';
 
 export type Tab = 'sources' | 'stack' | 'processes' | 'interview' | 'roadmap';
@@ -21,7 +21,8 @@ export type Ctx = {
   setTab: (t: Tab) => void; handoff: Handoff | null; setHandoff: (h: Handoff | null) => void; setRoadmap: (r: Roadmap) => void;
 };
 
-export function Panel({ app, initial }: { app: App; initial: PanelState | null }) {
+export function Panel({ app, opening }: { app: App; opening: unknown }) {
+  const initial = isPanelState(opening) ? opening : null;
   const [state, setState] = useState<PanelState | null>(initial);
   const [picked, setTab] = useState<Tab | null>(null);
   const tab = picked ?? (state?.initial_tab as Tab | undefined) ?? 'stack';
@@ -41,20 +42,31 @@ export function Panel({ app, initial }: { app: App; initial: PanelState | null }
     try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(null); }
   }, []);
 
+  // A panel opened by a roadmap, handoff or process map starts on that tab.
+  const opened = useRef(false);
+  const openOn = useCallback((sc: unknown) => {
+    if (opened.current) return;
+    opened.current = true;
+    if (isHandoff(sc)) setHandoff(sc);
+    if (isHandoff(sc) || isRoadmap(sc)) setTab('roadmap');
+    else if (isProcessMap(sc)) setTab('processes');
+  }, []);
+
   // Live updates: any StackLens tool the model calls lands here.
   useEffect(() => {
     app.ontoolresult = (r) => {
       const sc = (r as { structuredContent?: unknown }).structuredContent;
+      openOn(sc);
       if (isPanelState(sc)) { setState(sc); if (sc.initial_tab) setTab(sc.initial_tab as Tab); return; }
       if (isHandoff(sc)) { setHandoff(sc); setTab('roadmap'); }
       if (isRoadmap(sc)) setState((s) => (s ? { ...s, roadmap: sc } : s));
       void refresh().catch(() => undefined);
     };
     return () => { app.ontoolresult = undefined; };
-  }, [app, refresh]);
+  }, [app, refresh, openOn]);
 
   // The opening result can land just after the panel has started loading by itself.
-  useEffect(() => { if (initial) { turn.current++; setState(initial); } }, [initial]);
+  useEffect(() => { if (opening) openOn(opening); if (initial) { turn.current++; setState(initial); } }, [opening]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!state) void run('Loading', refresh); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ChatGPT sends a panel only the result it opened with, so it catches up while the assistant is still working,

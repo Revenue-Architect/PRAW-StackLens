@@ -40,4 +40,5 @@ export async function call<T = any>(app: App, name: string, args: Record<string,
 
 export const isPanelState = (x: any): x is PanelState => !!x && typeof x === 'object' && 'questions_remaining' in x && 'confidence_scores' in x && ('sources' in x || x.status === 'no_audit');
 export const isRoadmap = (x: any): x is Roadmap => !!x && typeof x === 'object' && 'ready_today' in x && 'orchestrated' in x;
+export const isProcessMap = (x: any): boolean => !!x && typeof x === 'object' && 'process_maps' in x && !('confidence_scores' in x);
 export const isHandoff = (x: any): x is Handoff => !!x && typeof x === 'object' && 'handoff_id' in x && 'export_payload' in x;

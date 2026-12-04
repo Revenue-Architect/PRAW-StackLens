@@ -45,7 +45,7 @@ stacklens-auditor/
 │       │   │   └── uploads/
 │       │   │       └── chatgpt-export/route.ts
 │       │   └── ui/
-│       │       └── audit-panel/page.tsx    # Bundled as ui://stacklens/audit-panel-v2.html
+│       │       └── audit-panel/page.tsx    # Bundled as ui://stacklens/audit-panel-v*.html
 │       ├── lib/
 │       │   ├── mcp/
 │       │   │   ├── server.ts               # McpServer setup, instructions, tool/resource registration
@@ -163,7 +163,7 @@ StackLens maps a business's tools and work to rank what AI should take over. Ord
 ```
 
 ### Tool Summary (Full JSON Schemas in `docs/MCP-TOOL-CONTRACTS.json`)
-1. `open_audit_panel` — Read-only panel entrypoint accepting `{}`. Binds `ui://stacklens/audit-panel-v2.html` and declares `_meta["openai/ui"].entrypoints: [{"type": "thread"}]`. With no audit yet, returns `status: "no_audit"` and the panel shows one Start audit action.
+1. `open_audit_panel` — Read-only panel entrypoint accepting `{}`. Binds `ui://stacklens/audit-panel-v*.html` and declares `_meta["openai/ui"].entrypoints: [{"type": "thread"}]`. With no audit yet, returns `status: "no_audit"` and the panel shows one Start audit action.
 2. `start_or_resume_audit` — Initializes or resumes an `audit_run` for `owner_sub` and returns current confidence scores and remaining question budget.
 3. `ingest_agent_context` — Records existing host memory, tools, recurring prompts, connected apps, and constraints.
 4. `start_connector_scan` — Async MCP Task scanning selected cloud providers; when a grant is missing it returns `input_required` with a `connect_url` per provider and resumes after the OAuth callback.
@@ -211,7 +211,7 @@ Where:
 
 ---
 
-## 7. MCP Apps Conversation Panel UI (`ui://stacklens/audit-panel-v2.html`)
+## 7. MCP Apps Conversation Panel UI (`ui://stacklens/audit-panel-v*.html`)
 
 - Registered as an MCP Apps UI resource (confirm MIME type and helper names in the SDK release used).
 - Linked to `open_audit_panel`, `start_or_resume_audit`, and `build_integration_roadmap` via `_meta.ui.resourceUri`; `open_audit_panel` also carries `_meta["openai/ui"].entrypoints: [{"type": "thread"}]` so it opens as a ChatGPT conversation panel.

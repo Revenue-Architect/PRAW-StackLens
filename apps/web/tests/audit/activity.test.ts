@@ -90,6 +90,14 @@ describe('agent-supplied business activity', () => {
     expect(road.workflow_costs.map((w: any) => w.title)).toEqual(['Move Jobs items past "New"']);
   });
 
+  it('keeps one entry for a tool the assistant later names without its note in brackets', async () => {
+    const { c, run } = await audit();
+    await call(c, 'ingest_agent_context', { audit_run_id: run, role_summary: 'Owner', known_tools: ['Sage 50 (older accounting program)'] });
+    await call(c, 'record_business_activity', { audit_run_id: run, source: { tool: 'Sage 50', access: 'conversation' }, recurring_work: [{ title: 'Type in supplier invoices', times_30d: 120, minutes_each: 5 }] });
+    const tools = await db().select().from(schema.discoveredTools).where(eq(schema.discoveredTools.auditRunId, run));
+    expect(tools.map((t) => t.canonicalSlug)).toEqual(['custom:sage_50']);
+  });
+
   it('suggests connecting the assistant itself first, however the user names the inbox or spreadsheet', async () => {
     const { c, run } = await audit();
     const sheet = await audit();

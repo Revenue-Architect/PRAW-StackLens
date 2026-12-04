@@ -45,7 +45,7 @@ pnpm build:chatgpt-plugin -- --release --mcp-url=https://api.example.com/mcp   #
 app definitions, headers or secrets in `mcp.json`, more than one server, non-HTTPS), and writes a reproducible ZIP with
 `plugin.json` at the root. Without `--release`, placeholder URLs are warnings so local builds work.
 
-The Conversation Panel (`ui://stacklens/audit-panel-v2.html`) is bundled from `apps/web/ui/audit-panel` into one
+The Conversation Panel (`ui://stacklens/audit-panel-v*.html`) is bundled from `apps/web/ui/audit-panel` into one
 self-contained HTML string. Preview it at `/ui/audit-panel`; `tests/ui/panel.test.ts` drives it inside an MCP Apps
 host (AppBridge in Chromium) against the real server.
 
