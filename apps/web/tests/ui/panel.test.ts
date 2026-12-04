@@ -155,7 +155,7 @@ describe.skipIf(!pw)('Conversation Panel', () => {
     await frame.locator('.rgroup.fix', { hasText: 'Lead to Slack' }).waitFor();
     await frame.locator('section.domino').getByRole('button', { name: 'Build this' }).click();
     await frame.locator('section.handoff').waitFor();
-    expect(await frame.locator('.shadow-head').textContent()).toBe('Shadow test · 10 runs · 24 h');
+    expect(await frame.locator('.shadow-head').textContent()).toBe('Test on 10 finished items');
     await frame.locator('section.handoff').getByRole('button', { name: 'n8n' }).click();
     await frame.locator('section.handoff pre', { hasText: '"nodes"' }).waitFor();
     await frame.getByRole('button', { name: 'Download .md' }).click();

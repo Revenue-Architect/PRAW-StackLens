@@ -2,7 +2,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { db, schema, type Db } from '../db/client';
 import type { SourceHost } from '../db/schema';
-import { buildMatcher, customSlug, type CatalogLite } from './catalog-match';
+import { buildMatcher, customSlug, NOT_WORD, type CatalogLite } from './catalog-match';
 
 export type CatalogRow = typeof schema.integrationCatalog.$inferSelect;
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -56,11 +56,12 @@ export async function recordNamedTool(tx: Tx | Db, catalog: CatalogRow[], name: 
 }
 
 export const workflowKey = (title: string) =>
-  title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 80) || 'workflow';
+  title.toLowerCase().replace(NOT_WORD, '_').replace(/^_|_$/g, '').slice(0, 80) || 'workflow';
 
 export async function upsertWorkflow(tx: Tx | Db, args: {
   auditRunId: string; memberId: string; key: string; title: string; trigger: string; tools: string[];
   sourceHost: SourceHost; confidence: number; evidence: string; frequency?: 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'ad_hoc';
+  /** Replace the trigger stored earlier: this one is newer or more specific. */ refreshTrigger?: boolean;
 }) {
   const conf = args.confidence.toFixed(2);
   const [row] = await tx.insert(schema.discoveredWorkflows).values({
@@ -75,6 +76,7 @@ export async function upsertWorkflow(tx: Tx | Db, args: {
       involvedToolSlugs: sql`(select coalesce(array_agg(distinct t), '{}') from unnest(${schema.discoveredWorkflows.involvedToolSlugs} || array(select jsonb_array_elements_text(${JSON.stringify([...new Set(args.tools)])}::jsonb))) t)`,
       evidenceSummary: sql`left(${schema.discoveredWorkflows.evidenceSummary} || '; ' || ${args.evidence}, 1000)`,
       estimatedFrequency: sql`coalesce(${args.frequency ?? null}::text, ${schema.discoveredWorkflows.estimatedFrequency})`,
+      ...(args.refreshTrigger ? { triggerPattern: args.trigger } : {}),
       isActive: true,
       updatedAt: new Date(),
     },

@@ -57,7 +57,7 @@ if (contracts) {
   if ((contracts.initialization_instructions || '').length > 512) errors.push('Server instructions exceed 512 characters.');
   const uiUris = new Set((contracts.ui_resources || []).map((r) => r.uri));
   // Tools that persist audit state must not claim readOnlyHint: true.
-  const stateWriting = ['invite_workspace_member', 'generate_automation_handoff', 'start_or_resume_audit', 'ingest_agent_context', 'start_connector_scan', 'get_export_upload_link',
+  const stateWriting = ['invite_workspace_member', 'generate_automation_handoff', 'start_or_resume_audit', 'ingest_agent_context', 'record_business_activity', 'start_connector_scan', 'get_export_upload_link',
     'get_next_interview_batch', 'submit_interview_answers', 'build_integration_roadmap'];
   let threadEntrypoints = 0;
   for (const t of tools) {
@@ -183,7 +183,7 @@ if (Array.isArray(catalog)) {
 // ---- Skill -----------------------------------------------------------------
 for (const m of skill.matchAll(/`([a-z_]+)`/g)) {
   const n = m[1];
-  if (/^(start|ingest|get|submit|build|open)_/.test(n) && !toolNames.has(n)) errors.push(`SKILL.md references unknown tool ${n}.`);
+  if (/^(start|ingest|record|get|submit|build|open)_/.test(n) && !toolNames.has(n)) errors.push(`SKILL.md references unknown tool ${n}.`);
 }
 for (const m of skill.matchAll(/`(references\/[^`]+)`/g)) {
   if (!fs.existsSync(P('plugin-chatgpt/skills/workspace-audit', m[1]))) errors.push(`SKILL.md references missing file ${m[1]}.`);

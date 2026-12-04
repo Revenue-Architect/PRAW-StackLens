@@ -1,13 +1,13 @@
 # StackLens Auditor — Phase 1 ChatGPT Ecosystem Starter Pack
 
-This starter pack (v2) contains the architecture spec, PostgreSQL Workspace Graph schema, machine-readable MCP `2026-07-28` tool contracts (11 tools), a 40-tool SMB/AI integration catalog seed, the distributable `plugin-chatgpt/` package and Skill bundle, and a 7-milestone Codex execution plan. It audits a whole business: members and roles, admin-level app inventories, CRM pipelines, ticket queues, approval chains and existing automations, with a cost-of-process model and a build handoff for the first automation.
+This starter pack (v2) contains the architecture spec, PostgreSQL Workspace Graph schema, machine-readable MCP `2026-07-28` tool contracts (12 tools), a 40-tool SMB/AI integration catalog seed, the distributable `plugin-chatgpt/` package and Skill bundle, and a 7-milestone Codex execution plan. It audits a whole business: members and roles, admin-level app inventories, CRM pipelines, ticket queues, approval chains and existing automations, with a cost-of-process model and a build handoff for the first automation.
 
 ## Package Contents
 
 - `docs/ARCHITECTURE-SPEC.md` — Full Phase 1 ChatGPT design plus forward-compatibility contracts for Phase 2 (Claude Cowork/Code) and Phase 3 (Hermes Agent).
 - `docs/CODEX-MILESTONES.md` — Seven sequential, copy-pasteable Codex prompts with acceptance criteria and MCP Inspector verification steps.
 - `docs/DATABASE-SCHEMA.sql` — PostgreSQL 16 schema for the host-agnostic Workspace Graph, MCP Tasks state machine, encrypted OAuth connector vault, and integration catalog.
-- `docs/MCP-TOOL-CONTRACTS.json` — Exact JSON Schema input/output contracts and safety annotations for all 11 MCP tools.
+- `docs/MCP-TOOL-CONTRACTS.json` — Exact JSON Schema input/output contracts and safety annotations for all 12 MCP tools.
 - `apps/web/data/integration-catalog.seed.json` — 40-tool seed catalog covering productivity, CRM, accounting, e-commerce, field service, operational databases, and automation platforms.
 - `plugin-chatgpt/plugin.json` — Agent Plugins manifest with `extensions["com.openai"]` interface metadata and review test cases.
 - `plugin-chatgpt/assets/logo.png` — 512x512 placeholder logo.

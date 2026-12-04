@@ -9,8 +9,9 @@ export type StageDef = { id: string; name: string; terminal?: boolean; role?: st
 
 export type StepMetrics = {
   position: number; stageId: string; name: string; terminal: boolean;
-  entries30d: number; itemsOpen: number; itemsStuck: number | null; medianDwellHours: number | null; manualTouch: boolean | null;
+  entries30d: number; itemsOpen: number | null; itemsStuck: number | null; medianDwellHours: number | null; manualTouch: boolean | null;
   handoffRole: string | null;
+  /** How people do this step now, when the host agent described it. */ doneToday?: string;
 };
 export type MapMetrics = { itemsEntered30d: number; itemsCompleted30d: number; medianCycleHours: number | null; steps: StepMetrics[] };
 

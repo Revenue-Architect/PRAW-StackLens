@@ -16,7 +16,8 @@ const handlers: Record<(typeof M5_TOOLS)[number], (a: any, sub: string) => Promi
   async generate_automation_handoff(a, sub) {
     const r = await generateHandoff(await requireMember(sub), a);
     const fence = r.export_format.endsWith('_json') ? 'json' : 'markdown';
-    return { text: `${r.summary_markdown}\n\n## Export (${r.export_format})\n\`\`\`${fence}\n${r.export_payload}\n\`\`\``, data: r };
+    const next = r.build_target === 'native_connector' ? '\n\nNext: offer to run the 10-item test now in this chat with the apps you can reach, changing nothing. After it passes, offer to save the instructions as a scheduled task.' : '';
+    return { text: `${r.summary_markdown}\n\n## ${next ? 'Instructions' : `Export (${r.export_format})`}\n\`\`\`${fence}\n${r.export_payload}\n\`\`\`${next}`, data: r };
   },
 };
 

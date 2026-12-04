@@ -1,5 +1,5 @@
 // Build spec for one roadmap item (spec §11). Pure: the service gathers the facts, this shapes them.
-import type { Pattern, RoadmapItem } from '../mcp/catalog';
+import { CONNECTED_VIA, HOST_NAME, type Host, type Pattern, type RoadmapItem } from '../mcp/catalog';
 import { round2 } from '../cost/model';
 
 export type BuildTarget = 'native_connector' | 'zapier' | 'make' | 'n8n' | 'custom_code';
@@ -17,6 +17,9 @@ export type BuildSpec = {
   steps: SpecStep[]; guardrail: string; rollback: string; shadow_test: ShadowTest;
   expected_monthly_hours_saved: number; expected_monthly_cost_saved: number; monthly_cost_today: number; cost_basis: string; currency: string;
   approver: string | null; never_send_to_ai: string[]; success_metric: string | null;
+  /** How the assistant reaches each app: already connected, a connector it can add, or not at all. */
+  access: { app_name: string; status: 'connected' | 'connector_available' | 'export' | 'none' }[];
+  /** How people do this work now, as the user described it. */ done_today: string | null;
 };
 
 export type SpecFacts = {
@@ -25,17 +28,19 @@ export type SpecFacts = {
     | { kind: 'automation_handoff'; automation: string; platform: string; map: string; app: string }
     | { kind: 'named'; pattern: string };
   catalog: Map<string, { name: string; readCapabilities: string[]; writeCapabilities: string[] }>;
-  approver: string | null; neverSendToAi: string[]; successMetric: string | null;
+  approver: string | null; neverSendToAi: string[]; successMetric: string | null; doneToday?: string | null;
 };
 
 /** Share of today's hours an automation with this pattern takes off people. Conservative; shown as an estimate. */
 export const SAVINGS_SHARE: Record<Pattern, number> = { draft_and_review: 0.5, approve_then_write: 0.7, autonomous: 0.9 };
 
-/** Spec §11: native/official MCP → native_connector; aggregator → the platform the business already runs, else n8n; custom → custom_code. */
+/**
+ * Spec §11: the AI assistant runs the work itself (native_connector), unless no connector reaches the tools and the
+ * business already runs an automation platform that does. Nobody is sent to a platform they do not use.
+ */
 export function pickBuildTarget(item: RoadmapItem, platformsInUse: string[]): BuildTarget {
-  if (item.tier === 'ready_today') return 'native_connector';
-  if (item.tier === 'custom_or_local_agent') return 'custom_code';
-  return (platformsInUse.find((p) => p === 'zapier' || p === 'make' || p === 'n8n') as BuildTarget | undefined) ?? 'n8n';
+  const platform = platformsInUse.find((p) => p === 'zapier' || p === 'make' || p === 'n8n') as BuildTarget | undefined;
+  return platform && item.tier === 'orchestrated' && !item.tools.some((t) => t.path === 'export_file') ? platform : 'native_connector';
 }
 
 const cap = (s: string | undefined, fallback: string) => (s ?? fallback).replace(/[._]/g, ' ');
@@ -55,35 +60,59 @@ export function buildSpec(f: SpecFacts, target: BuildTarget): BuildSpec {
       ? { app: triggerApp, app_name: name(triggerApp), event: 'record_created', detail: `"${f.trigger.automation}" (${f.trigger.platform}) creates an item in ${f.trigger.map}` }
       : { app: triggerApp, app_name: triggerApp === 'manual' ? 'Schedule' : name(triggerApp), event: triggerApp === 'manual' ? 'schedule' : 'record_changed', detail: f.trigger.pattern };
 
+  const access = item.tools.map((t) => ({ slug: t.slug, app_name: t.name, status: t.via === CONNECTED_VIA[item.host as Host] ? 'connected' as const
+    : t.path === 'native_connector' || t.path === 'official_mcp' ? 'connector_available' as const : t.path === 'export_file' ? 'export' as const : 'none' as const }));
+  // The assistant cannot open an app it has no connection to; it works from an export or from what the person gives it.
+  const reach = (s: string) => target === 'native_connector' ? access.find((a) => a.slug === s)?.status ?? 'connected' : 'connected';
+  const byHand = (s: string) => reach(s) === 'export' || reach(s) === 'none';
+
   const target_stage = f.trigger.kind === 'process_step' ? f.trigger.nextStep ?? 'the next stage' : null;
   const steps: Omit<SpecStep, 'n'>[] = [];
   if (triggerApp !== 'manual') steps.push({ kind: 'read', app: triggerApp, app_name: name(triggerApp), action: cap(readOf(triggerApp), 'read record'),
-    detail: 'Fetch the full record that fired the trigger', mapping: { record_id: '{{trigger.id}}' } });
+    detail: target === 'native_connector' ? (reach(triggerApp) === 'export' ? `Read the record in the latest export or scan from ${name(triggerApp)}`
+      : reach(triggerApp) === 'none' ? `Ask the person for the record from ${name(triggerApp)}` : `Open the full record in ${name(triggerApp)}`) : 'Fetch the full record that fired the trigger', mapping: { record_id: '{{trigger.id}}' } });
   for (const s of others) steps.push({ kind: 'read', app: s, app_name: name(s), action: cap(readOf(s), 'look up'),
-    detail: `Look up the matching record in ${name(s)}`, mapping: { match_on: '{{record.email || record.name}}' } });
-  steps.push({ kind: 'draft', app: 'ai', app_name: 'AI step', action: 'draft update',
+    detail: reach(s) === 'export' ? `Find the matching record in the latest export or scan from ${name(s)}`
+      : reach(s) === 'none' ? `Ask the person what ${name(s)} shows for it` : `Look up the matching record in ${name(s)}`, mapping: { match_on: '{{record.email || record.name}}' } });
+  steps.push({ kind: 'draft', app: 'ai', app_name: target === 'native_connector' ? HOST_NAME[item.host] : 'AI step', action: 'draft update',
     detail: target_stage ? `Draft what a person would do to move it to "${target_stage}"` : 'Draft the update a person would make',
     mapping: { record_id: '{{record.id}}', ...(target_stage ? { next_stage: target_stage } : {}), summary: '{{draft.summary}}', changes: '{{draft.changes}}' } });
   if (item.pattern !== 'autonomous') steps.push({ kind: 'approval', app: 'approval', app_name: f.approver ?? 'Approver', action: 'approve draft',
     detail: item.pattern === 'draft_and_review' ? `${f.approver ?? 'The owner'} reviews the draft and applies it by hand` : `${f.approver ?? 'The owner'} approves or rejects the draft` });
   if (item.pattern !== 'draft_and_review') steps.push({ kind: 'write', app: writeApp, app_name: name(writeApp), action: cap(writeOf(writeApp), 'update record'),
-    detail: `Apply the approved change in ${name(writeApp)}`, mapping: { record_id: '{{record.id}}', changes: '{{draft.changes}}' } });
+    detail: byHand(writeApp) ? `Give the person the exact change to make in ${name(writeApp)}` : `Apply the approved change in ${name(writeApp)}`, mapping: { record_id: '{{record.id}}', changes: '{{draft.changes}}' } });
   steps.push({ kind: 'log', app: 'log', app_name: 'Run log', action: 'log run', detail: 'Record input, draft, decision and any write with the previous value' });
 
   const guardrail = [
     ...item.guardrails,
-    ...(f.neverSendToAi.length ? [`Never send ${f.neverSendToAi.join(', ')} to the AI step.`] : []),
+    ...(f.neverSendToAi.length ? [target === 'native_connector' ? `Do not open or use ${f.neverSendToAi.join(', ')}.` : `Never send ${f.neverSendToAi.join(', ')} to the AI step.`] : []),
     'Writes only through the steps above; any other write stops the run.',
   ].join(' ');
   const saved = round2(item.monthly_hours * SAVINGS_SHARE[item.pattern]);
   return {
     workflow_id: item.workflow_id, workflow_key: item.workflow_key, title: item.title, build_target: target, host: item.host, pattern: item.pattern,
     trigger, steps: steps.map((s, i) => ({ n: i + 1, ...s })), guardrail,
-    rollback: 'Switch the workflow off. Every write is logged with the record id and its previous value, so a person can put it back. In shadow mode nothing is written.',
-    shadow_test: shadowTest(item.pattern),
+    rollback: target === 'native_connector' ? 'Stop the scheduled task, if there is one. Keep the previous value of everything changed, so a person can put it back.' : 'Switch the workflow off. Every write is logged with the record id and its previous value, so a person can put it back. In shadow mode nothing is written.',
+    shadow_test: target === 'native_connector' ? assistantTest(item.pattern) : shadowTest(item.pattern),
     expected_monthly_hours_saved: saved, expected_monthly_cost_saved: round2(item.monthly_cost * SAVINGS_SHARE[item.pattern]),
     monthly_cost_today: item.monthly_cost, cost_basis: item.cost_basis, currency: f.currency,
     approver: f.approver, never_send_to_ai: f.neverSendToAi, success_metric: f.successMetric,
+    access: access.map(({ app_name, status }) => ({ app_name, status })),
+    done_today: f.doneToday ?? null,
+  };
+}
+
+/** The assistant can replay finished items, so the test needs no waiting for new ones. */
+function assistantTest(pattern: Pattern): ShadowTest {
+  return {
+    runs_required: 10, time_limit_hours: 24, mode: 'shadow',
+    pass_criteria: 'All 10 drafts match what the person did (or need only a trivial edit) and nothing was changed or sent. Any miss: correct the instructions and run all 10 again.',
+    checklist: [
+      'Take the last 10 items a person already handled',
+      'Draft each one from what was known at the time, changing and sending nothing',
+      'Show each draft beside what the person did',
+      pattern === 'draft_and_review' ? 'Pass: run it on new items and hand the drafts over' : 'Pass: run it on new items',
+    ],
   };
 }
 

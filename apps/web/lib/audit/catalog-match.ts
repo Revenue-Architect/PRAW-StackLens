@@ -49,5 +49,8 @@ export function buildMatcher(catalog: CatalogLite[]) {
   return { match, findIn, bySlug };
 }
 
+/** Runs of anything that is not a letter or digit in any script. Keys must tell Japanese, Arabic or Cyrillic names apart. */
+export const NOT_WORD = /[^\p{L}\p{M}\p{N}]+/gu;
+
 /** Slug for a tool not in the catalog, e.g. "Acme Field Notes" -> "custom:acme_field_notes". */
-export const customSlug = (name: string) => `custom:${name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60)}`;
+export const customSlug = (name: string) => `custom:${name.toLowerCase().replace(NOT_WORD, '_').replace(/^_|_$/g, '').slice(0, 60)}`;

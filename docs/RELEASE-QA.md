@@ -74,6 +74,7 @@ Checked against the [plugin guidelines](https://developers.openai.com/plugins/pl
 | --- | --- |
 | 6.4 bars requesting full conversation histories. | Removed the ChatGPT history upload from the tool, upload page, panel, skill and review cases. `get_export_upload_link` takes an automation history CSV only. |
 | 4.2 and 6.4 limit collection to what the task needs. | The skill and `ingest_agent_context` now ask for business facts the user has shared, in place of everything in the host's memory. |
+| 6.4 again, for work the agent counts. | `record_business_activity` takes names of stages and tasks, counts and a short description of how the work is done. The skill has the agent ask which apps and files it may use first. |
 | 4.2 bars collecting API keys. | Production sets `API_KEY_CONNECTORS=off`, which turns off Make and n8n. |
 | 1.2 asks for complete plugins. | ChatGPT and the panel offer only sources that are set up on the server. |
 | 1.4 requires reviewer access without MFA or emailed codes. | The login provider needs an email and password account for the reviewer. |

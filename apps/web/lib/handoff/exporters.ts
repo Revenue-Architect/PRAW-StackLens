@@ -1,6 +1,7 @@
 // Exports one build spec as n8n workflow JSON, a Make blueprint, a Zapier step list or a Codex build prompt.
 // Deterministic: ids derive from the workflow id, so the same spec always exports byte-identical output.
 import { createHash } from 'node:crypto';
+import { HOST_NAME } from '../mcp/catalog';
 import type { BuildSpec, ExportFormat, SpecStep } from './spec';
 import { n8nWorkflowSchema, type N8nWorkflow } from './n8n-schema';
 
@@ -9,7 +10,7 @@ export function exportHandoff(spec: BuildSpec, format: ExportFormat): string {
     case 'n8n_workflow_json': return JSON.stringify(toN8n(spec), null, 2);
     case 'make_blueprint_json': return JSON.stringify(toMake(spec), null, 2);
     case 'zapier_steps_md': return toZapier(spec);
-    case 'codex_prompt_md': return toCodexPrompt(spec);
+    case 'codex_prompt_md': return spec.build_target === 'native_connector' ? toAssistantInstructions(spec) : toCodexPrompt(spec);
   }
 }
 
@@ -204,22 +205,39 @@ export function toZapier(spec: BuildSpec) {
   return [...lines, '', guardrailBlock(spec), shadowBlock(spec)].join('\n');
 }
 
-// ---------- Codex / native connector prompt ----------
-export function toCodexPrompt(spec: BuildSpec) {
-  const head = spec.build_target === 'native_connector'
-    ? [`# Set up in ${spec.host === 'chatgpt' ? 'ChatGPT' : spec.host === 'claude' ? 'Claude' : 'Hermes'}: ${spec.title}`, '',
-      `Use the ${apps(spec).join(' and ')} connector${apps(spec).length > 1 ? 's' : ''}. Paste this as the instructions for a scheduled task or project.`]
-    : [`# Build: ${spec.title}`, '', 'Build a small service that runs this workflow. TypeScript, one file per step, a run log table, and a SHADOW_MODE flag that defaults to true.'];
+// ---------- Instructions the AI assistant runs itself ----------
+export function toAssistantInstructions(spec: BuildSpec) {
+  const host = HOST_NAME[spec.host as keyof typeof HOST_NAME];
+  const ACCESS = {
+    connected: (a: string) => `- ${a}: already connected.`,
+    connector_available: (a: string) => `- ${a}: use its ${host} connector. If it is not on yet, ask the person to turn it on.`,
+    export: (a: string) => `- ${a}: no connection. Work from its exports, scans or photos, and give the person the exact change to make there. If it can email or save a report to an app you can reach, set that up once and read it from there.`,
+    none: (a: string) => `- ${a}: no connection. Ask the person for an export, a photo or the details, and give them the exact change to make there.`,
+  };
   return [
-    ...head, '',
-    `## Trigger\n${spec.trigger.app_name}: ${spec.trigger.detail} (\`${spec.trigger.event}\`).`, '',
-    '## Steps', ...spec.steps.map((s) => `${s.n}. **${s.app_name}: ${s.action}** (${s.kind}) — ${s.detail}${s.mapping ? `. Fields: ${fields(s)}` : ''}`), '',
-    guardrailBlock(spec), shadowBlock(spec),
-    spec.build_target === 'custom_code' ? '\n## Done when\n- Tests cover each step with recorded fixtures.\n- SHADOW_MODE=true writes nothing (asserted in a test).\n- The 10-run shadow test above passes.' : '',
+    `# ${spec.title}`, '', `Instructions for ${host}. Run them in this chat now, or save them as a scheduled task or project.`, '',
+    '## Apps', ...(spec.access.length ? spec.access.map((a) => ACCESS[a.status](a.app_name)) : ['- None named. Work from what the person gives you.']), '',
+    ...(spec.done_today ? ['## How it is done today', spec.done_today, '', 'Follow this where it differs from the steps below.', ''] : []),
+    '## Find the work', `${spec.trigger.detail}. Each run, take the items that are new since the last run.`, '',
+    '## For each item', ...spec.steps.map((s) => `${s.n}. ${s.detail}${s.kind === 'draft' ? '. Use only what is in the record; never invent a value' : ''}.`),
+    '', 'If an app will not let you make the change, hand the draft to the person instead.', '',
+    guardrailBlock(spec),
+    `## First, test on ${spec.shadow_test.runs_required} finished items\n${spec.shadow_test.checklist.map((c) => `- [ ] ${c}`).join('\n')}\n\n**Pass:** ${spec.shadow_test.pass_criteria}`,
   ].join('\n').trimEnd() + '\n';
 }
 
-const apps = (spec: BuildSpec) => [...new Set(spec.steps.filter((s) => s.kind === 'read' || s.kind === 'write').map((s) => s.app_name))];
+// ---------- Codex build prompt ----------
+export function toCodexPrompt(spec: BuildSpec) {
+  return [
+    `# Build: ${spec.title}`, '', 'Build a small service that runs this workflow. TypeScript, one file per step, a run log table, and a SHADOW_MODE flag that defaults to true.', '',
+    `## Trigger\n${spec.trigger.app_name}: ${spec.trigger.detail} (\`${spec.trigger.event}\`).`, '',
+    ...(spec.done_today ? ['## How it is done today', spec.done_today, ''] : []),
+    '## Steps', ...spec.steps.map((s) => `${s.n}. **${s.app_name}: ${s.action}** (${s.kind}) — ${s.detail}${s.mapping ? `. Fields: ${fields(s)}` : ''}`), '',
+    guardrailBlock(spec), shadowBlock(spec),
+    '\n## Done when\n- Tests cover each step with recorded fixtures.\n- SHADOW_MODE=true writes nothing (asserted in a test).\n- The 10-run shadow test above passes.',
+  ].join('\n').trimEnd() + '\n';
+}
+
 const fields = (s: SpecStep) => Object.entries(s.mapping ?? {}).map(([k, v]) => `\`${k}\` ← \`${v}\``).join(', ');
 const guardrailBlock = (spec: BuildSpec) => `## Guardrail\n${spec.guardrail}\n\n## Rollback\n${spec.rollback}\n`;
 const shadowBlock = (spec: BuildSpec) =>

@@ -40,7 +40,8 @@ async function loadState(tx: Tx | Db, run: Run) {
   const top = workflows.slice(0, 3);
 
   const facts: ConfidenceFacts = {
-    hasCloudOrBillingScan: scans > 0 || tools.some((t) => ['cloud_oauth', 'admin_scan', 'chatgpt_export'].includes(t.sourceHost)),
+    hasCloudOrBillingScan: scans > 0 || tools.some((t) => ['cloud_oauth', 'admin_scan', 'chatgpt_export'].includes(t.sourceHost)
+      || 'agent_read:connected_app' in t.evidenceSignals || 'agent_read:file' in t.evidenceSignals),
     confirmedOrHighConfTools: liveTools.filter((t) => t.verificationStatus === 'confirmed' || Number(t.confidence) >= 0.75).length,
     userVerifiedStack: answered.has('confirm_stack') || answered.has('missing_tools'),
     totalWorkflows: workflows.length,

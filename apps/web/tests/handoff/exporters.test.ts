@@ -48,6 +48,7 @@ describe('handoff exporters', () => {
     golden('make.json', exportHandoff({ ...spec, build_target: 'make' }, 'make_blueprint_json'));
     golden('zapier.md', exportHandoff({ ...spec, build_target: 'zapier' }, 'zapier_steps_md'));
     golden('codex.md', exportHandoff(buildSpec(facts({ item: item({ tier: 'custom_or_local_agent' }) }), 'custom_code'), 'codex_prompt_md'));
+    golden('assistant.md', exportHandoff(buildSpec(facts(), 'native_connector'), 'codex_prompt_md'));
   });
 
   it('n8n export validates against the workflow schema, wires every node, and gates writes on shadow mode', () => {
@@ -99,8 +100,8 @@ describe('handoff exporters', () => {
   it('build target follows the roadmap tier and the platform already in use', () => {
     expect(pickBuildTarget(item({ tier: 'ready_today' }), [])).toBe('native_connector');
     expect(pickBuildTarget(item(), ['hubspot', 'make', 'zapier'])).toBe('make');
-    expect(pickBuildTarget(item(), [])).toBe('n8n');
-    expect(pickBuildTarget(item({ tier: 'custom_or_local_agent' }), ['zapier'])).toBe('custom_code');
+    expect(pickBuildTarget(item(), [])).toBe('native_connector');
+    expect(pickBuildTarget(item({ tier: 'custom_or_local_agent' }), ['zapier'])).toBe('native_connector');
   });
 
   it('is deterministic', () => {

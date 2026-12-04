@@ -13,7 +13,7 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type Wf = typeof schema.discoveredWorkflows.$inferSelect;
 
 export const WEEKS_PER_MONTH = 4.33;
-export const PLACEHOLDER_HOURLY_RATE = 50;
+export const PLACEHOLDER_HOURLY_RATE = 20;
 export const DEFAULTS_VERSION = defaults.version;
 export const DEFAULT_MINUTES_TO_FIX = defaults.minutes_per_failed_run_fix;
 export const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -24,9 +24,11 @@ export type Frequency = 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'ad_hoc';
 
 /** Everything an estimate rests on. Stored verbatim in inputs_json so the panel can show its working. */
 export type CostInputs = {
-  measured?: { runs_30d: number; source: 'process_step' | 'automation_handoff'; step?: string; median_dwell_hours?: number | null; items_stuck?: number | null };
+  /** `told` is a number someone recalled: the newest one wins, but it is priced as self-reported. */
+  measured?: { runs_30d: number; source: 'process_step' | 'automation_handoff' | 'agent_count' | 'told'; step?: string; median_dwell_hours?: number | null; items_stuck?: number | null };
   interview?: { runs_per_week?: number; minutes_per_run?: number; rework_hours_month?: number };
   automation_failures?: { failed_runs_30d: number };
+  /** How people do this work now, in the user's terms. Not priced; the handoff follows it. */ done_today?: string;
   frequency?: Frequency | null;
   default_key?: string;
 };
@@ -51,7 +53,7 @@ export function defaultMinutes(key: string | undefined): number {
 export function estimate(i: CostInputs, rate: Rate): Estimate | null {
   let runsPerMonth: number;
   let runsSource: string;
-  if (i.measured && i.measured.runs_30d > 0) { runsPerMonth = i.measured.runs_30d; runsSource = `measured:${i.measured.source}`; }
+  if (i.measured && i.measured.runs_30d > 0) { runsPerMonth = i.measured.runs_30d; runsSource = i.measured.source === 'told' ? 'interview' : `measured:${i.measured.source}`; }
   else if (i.interview?.runs_per_week !== undefined) { runsPerMonth = i.interview.runs_per_week * WEEKS_PER_MONTH; runsSource = 'interview'; }
   else if (i.frequency && RUNS_PER_MONTH[i.frequency] !== null) { runsPerMonth = RUNS_PER_MONTH[i.frequency]!; runsSource = 'frequency'; }
   else return null;
@@ -66,7 +68,8 @@ export function estimate(i: CostInputs, rate: Rate): Estimate | null {
   const monthlyHours = runsPerMonth * minutesPerRun / 60 + reworkHoursMonth;
 
   const method: Method = measured ? (minutesSource === 'interview' ? 'blended' : 'measured_volume') : 'self_reported';
-  const confidence = measured ? (minutesSource === 'interview' ? 0.9 : 0.7)
+  // Counts the host agent took are checked by nobody else, so they sit a step below our own scans.
+  const confidence = measured ? round2((minutesSource === 'interview' ? 0.9 : 0.7) - (i.measured!.source === 'agent_count' ? 0.1 : 0))
     : runsSource === 'interview' && minutesSource === 'interview' ? 0.5 : 0.3;
 
   return {
@@ -107,10 +110,14 @@ async function defaultKeyFor(tx: Tx | Db, wf: Wf, catCategory: Map<string, strin
 export async function updateEstimate(tx: Tx | Db, wf: Wf, patch: CostInputs = {}, ctx?: { workspaceId?: string; catCategory?: Map<string, string> }) {
   const [existing] = await tx.select().from(schema.workflowCostEstimates).where(eq(schema.workflowCostEstimates.workflowId, wf.id));
   const prev = (existing?.inputsJson ?? {}) as CostInputs;
+  // A later spoken number corrects an earlier spoken one, never a count.
+  const corrected = prev.measured?.source === 'told' && patch.interview?.runs_per_week !== undefined
+    ? { ...prev.measured, runs_30d: round2(patch.interview.runs_per_week * WEEKS_PER_MONTH) } : prev.measured;
   const inputs: CostInputs = {
-    measured: patch.measured ?? prev.measured,
+    measured: patch.measured ?? corrected,
     interview: prev.interview || patch.interview ? { ...prev.interview, ...stripUndefined(patch.interview ?? {}) } : undefined,
     automation_failures: patch.automation_failures ?? prev.automation_failures,
+    done_today: patch.done_today ?? prev.done_today,
     frequency: wf.estimatedFrequency,
   };
   const workspaceId = ctx?.workspaceId ?? (await tx.select({ w: schema.auditRuns.workspaceId }).from(schema.auditRuns).where(eq(schema.auditRuns.id, wf.auditRunId)))[0].w;

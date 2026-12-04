@@ -4,21 +4,25 @@ import { PLACEHOLDER_HOURLY_RATE, WEEKS_PER_MONTH, round2 } from '../cost/model'
 
 export type Host = 'chatgpt' | 'claude' | 'hermes';
 export type Tier = 'ready_today' | 'orchestrated' | 'custom_or_local_agent';
-export type PathKind = 'native_connector' | 'official_mcp' | 'aggregator' | 'webhook' | 'custom_build';
+export type PathKind = 'native_connector' | 'official_mcp' | 'aggregator' | 'webhook' | 'export_file' | 'custom_build';
 
 export type CatalogEntry = {
   slug: string; name: string; category: string;
   officialMcpUrl: string | null; chatgptConnectorAvailable: boolean; claudeConnectorAvailable: boolean; hermesSkillOrMcp: string | null;
   managedAggregatorOptions: string[]; webhookSupport: boolean; readCapabilities: string[]; writeCapabilities: string[]; recommendedGuardrail: string;
 };
-export type ToolState = { slug: string; name: string; riskTier: RiskTier; abandoned: boolean };
+export type ToolState = { slug: string; name: string; riskTier: RiskTier; abandoned: boolean; /** The assistant that already has a working connection to this tool. */ connectedIn?: Host;
+  /** The business has already produced an export, scan or photo from it, so the assistant can work from those. */ exportable?: boolean };
 export type WorkflowIn = {
   id: string; key: string; title: string; tools: string[]; painScore: number | null; weeklyHoursEst: number | null; riskTier: RiskTier;
   estimate: { monthlyHours: number; monthlyCost: number; method: 'measured_volume' | 'self_reported' | 'blended'; confidence: number; basis?: string } | null;
 };
 
 export const READINESS = { native: 1.3, aggregator: 1.0, custom: 0.75 } as const;
-export const FRICTION: Record<PathKind, number> = { native_connector: 1.0, official_mcp: 1.5, aggregator: 2.2, webhook: 2.2, custom_build: 3.5 };
+export const FRICTION: Record<PathKind, number> = { native_connector: 1.0, official_mcp: 1.5, aggregator: 2.2, webhook: 2.2, export_file: 2.2, custom_build: 3.5 };
+
+export const HOST_NAME: Record<Host, string> = { chatgpt: 'ChatGPT', claude: 'Claude', hermes: 'Hermes' };
+export const CONNECTED_VIA: Record<Host, string> = { chatgpt: 'its ChatGPT connection', claude: 'its Claude connection', hermes: 'its Hermes connection' };
 
 /** The easiest way to reach one tool from one host. */
 export function toolPath(c: CatalogEntry | undefined, host: Host): { kind: PathKind; readiness: number; friction: number; via?: string } {
@@ -56,7 +60,11 @@ export function rankRoadmap(input: { workflows: WorkflowIn[]; tools: ToolState[]
     let best: RoadmapItem | null = null;
     for (const host of input.hosts) {
       // A workflow is only as easy as its hardest tool: friction is the max, readiness the min.
-      const paths = slugs.map((s) => ({ slug: s, ...toolPath(cat.get(s), host) }));
+      const paths: ({ slug: string } & ReturnType<typeof toolPath>)[] = slugs.map((s) => {
+        if (tools.get(s)?.connectedIn === host) return { slug: s, kind: 'native_connector', readiness: READINESS.native, friction: FRICTION.native_connector, via: CONNECTED_VIA[host] };
+        const p = toolPath(cat.get(s), host);
+        return p.kind === 'custom_build' && tools.get(s)?.exportable ? { slug: s, kind: 'export_file', readiness: READINESS.aggregator, friction: FRICTION.export_file, via: 'files you export' } : { slug: s, ...p };
+      });
       if (!paths.length) paths.push({ slug: '', ...toolPath(undefined, host) });
       const friction = Math.max(...paths.map((p) => p.friction));
       const readiness = Math.min(...paths.map((p) => p.readiness));
@@ -122,7 +130,7 @@ export function roadmapMarkdown(r: { first: RoadmapItem | null; items: RoadmapIt
     '# StackLens integration roadmap',
     r.first ? `\n## First Domino: ${r.first.title}\n${money(r.first.monthly_cost, r.currency)}/month today: ${r.first.cost_basis} (confidence ${r.first.cost_confidence}). Path: ${r.first.tools.map((t) => `${t.name} via ${t.via ?? t.path.replace(/_/g, ' ')}`).join(', ') || 'custom build'}. Pattern: ${r.first.pattern.replace(/_/g, ' ')}.\n${r.first.guardrails.map((g) => `- ${g}`).join('\n')}` : '\n_No workflows yet. Answer the interview to build the roadmap._',
     r.broken.length ? `\n### Fix first\n${r.broken.map((b) => `- **${b.name}** — ${b.monthly_cost > 0 ? `${money(b.monthly_cost, r.currency)}/mo in rework` : (b.status ?? 'erroring')}${b.cost_basis ? `\n  ${b.cost_basis}.` : ''}`).join('\n')}\n` : '',
-    group('ready_today', 'Ready today'), group('orchestrated', 'Orchestrated'), group('custom_or_local_agent', 'Custom / Phase 2-3'),
+    group('ready_today', 'Ready today'), group('orchestrated', 'Needs an export or a link between apps'), group('custom_or_local_agent', 'No direct connection yet'),
     r.rateIsPlaceholder ? `\n_Costs use a placeholder rate of $${PLACEHOLDER_HOURLY_RATE}/hour until the owner sets the real one._` : '',
   ].join('\n');
 }

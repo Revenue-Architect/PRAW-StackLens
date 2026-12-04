@@ -178,7 +178,7 @@ export function ProcessesTab({ ctx }: { ctx: Ctx }) {
           {autos.map((a) => (
             <div key={a.id} className={`auto ${a.status}`}>
               <span className={`status sp ${STATUS[a.status]?.[0] ?? ''} ${a.status}`}>{STATUS[a.status]?.[1] ?? '○'} {a.status}</span>
-              <b>{a.name}</b><small>{a.platform_slug}</small>
+              <b>{a.name}</b><small>{toolLabel(a.platform_slug)}</small>
               <span className="numcell">{a.runs_30d ?? '—'} runs · <span className={a.failed_runs_30d ? 'badnum' : ''}>{a.failed_runs_30d ?? 0} failed</span></span>
             </div>
           ))}
@@ -232,7 +232,7 @@ export function InterviewTab({ ctx }: { ctx: Ctx }) {
 }
 
 // ---------------- Roadmap ----------------
-const TARGETS = [{ id: 'native_connector', label: 'Native' }, { id: 'n8n', label: 'n8n' }, { id: 'make', label: 'Make' }, { id: 'zapier', label: 'Zapier' }, { id: 'custom_code', label: 'Code' }];
+const TARGETS = [{ id: 'native_connector', label: 'AI assistant' }, { id: 'custom_code', label: 'Code' }, { id: 'n8n', label: 'n8n' }, { id: 'make', label: 'Make' }, { id: 'zapier', label: 'Zapier' }];
 
 export function RoadmapTab({ ctx }: { ctx: Ctx }) {
   const r = ctx.state.roadmap;
@@ -272,12 +272,12 @@ export function RoadmapTab({ ctx }: { ctx: Ctx }) {
           {r.broken_automations.map((b) => (
             <div key={b.automation_id} className="item fix">
               <div className="cost-lead small"><b>{b.monthly_cost > 0 ? money(b.monthly_cost, cur) : b.status}</b>{b.monthly_cost > 0 && <small>/mo</small>}</div>
-              <div><b>{b.name}</b><small>{b.platform} · {b.cost_basis ?? `${b.failed_runs_30d} failed runs`}</small></div>
+              <div><b>{b.name}</b><small>{toolLabel(b.platform)} · {b.cost_basis ?? `${b.failed_runs_30d} failed runs`}</small></div>
             </div>
           ))}
         </Group>
       )}
-      {([['ready_today', 'Ready Today'], ['orchestrated', 'Orchestrated'], ['custom_or_local_agent', 'Custom / Phase 2–3']] as const).map(([k, title]) =>
+      {([['ready_today', 'Ready today'], ['orchestrated', 'Needs an export or a link'], ['custom_or_local_agent', 'No direct connection yet']] as const).map(([k, title]) =>
         rest(r[k]).length ? (
           <Group key={k} title={title} cls={k}>
             {rest(r[k]).map((i) => (
@@ -301,6 +301,9 @@ export function RoadmapTab({ ctx }: { ctx: Ctx }) {
   );
 }
 
+/** Custom tools are stored as "custom:studio_os". */
+const toolLabel = (slug: string) => slug.startsWith('custom:') ? slug.slice(7).replace(/_/g, ' ') : slug;
+
 function Group({ title, cls, children }: { title: string; cls: string; children: React.ReactNode }) {
   return <section className={`rgroup ${cls}`}><h3>{title}</h3>{children}</section>;
 }
@@ -318,14 +321,14 @@ function HandoffView({ ctx, h, onTarget }: { ctx: Ctx; h: Handoff; onTarget: (t:
       </header>
       <div className="savings"><b key={h.expected_monthly_hours_saved} className="rise">{h.expected_monthly_hours_saved} h</b><small>/mo back</small></div>
       <ol className="shadow">
-        <li className="shadow-head">Shadow test · {h.shadow_test.runs_required} runs · {h.shadow_test.time_limit_hours} h</li>
+        <li className="shadow-head">{h.build_target === 'native_connector' ? `Test on ${h.shadow_test.runs_required} finished items` : `Shadow test · ${h.shadow_test.runs_required} runs · ${h.shadow_test.time_limit_hours} h`}</li>
         {h.shadow_test.checklist.map((c, i) => (
           <li key={i}><label><input type="checkbox" checked={!!checked[i]} onChange={(e) => setChecked((s) => { const n = [...s]; n[i] = e.target.checked; return n; })} />{c}</label></li>
         ))}
       </ol>
       <pre className="export"><code>{h.export_payload}</code></pre>
       <div className="exports">
-        <button className="primary small" onClick={() => navigator.clipboard?.writeText(h.export_payload)}>Copy {h.export_format.replace(/_/g, ' ')}</button>
+        <button className="primary small" onClick={() => navigator.clipboard?.writeText(h.export_payload)}>Copy {h.build_target === 'native_connector' ? 'instructions' : h.export_format.replace(/_/g, ' ')}</button>
         <button className="ghost" onClick={() => download(ctx, `stacklens-${h.build_target}.${ext}`, ext === 'json' ? 'application/json' : 'text/markdown', h.export_payload)}>Download</button>
       </div>
     </section>

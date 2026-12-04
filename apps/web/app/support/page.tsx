@@ -8,7 +8,7 @@ export default function Support() {
     <Doc title="Support">
       <p>Email <Mail /> and {PUBLISHER} will reply. Include what you asked ChatGPT and what happened. Never send passwords or API keys.</p>
       <h2>Disconnect a source</h2>
-      <p>Remove StackLens from the connected apps page of the service you connected, such as HubSpot or Google. StackLens can no longer read from it after that.</p>
+      <p>Remove StackLens from the connected apps page of the service you connected, such as Google or Microsoft. StackLens can no longer read from it after that.</p>
       <h2>Delete your data</h2>
       <p>Email <Mail /> from the address you sign in with. Say whether to delete your account or the whole business workspace. Only the workspace owner can ask for the second.</p>
       <h2>A source will not connect</h2>

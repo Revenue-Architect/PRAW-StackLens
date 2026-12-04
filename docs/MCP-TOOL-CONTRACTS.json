@@ -3,7 +3,7 @@
   "server_name": "stacklens-auditor",
   "server_version": "1.0.0",
   "endpoint": "POST /mcp",
-  "initialization_instructions": "StackLens maps a business's tools, processes and automations to rank AI/automation wins. Order: 1) start_or_resume_audit; 2) ingest_agent_context; 3) offer start_connector_scan for available_providers (admins: admin scans), or get_export_upload_link for a Zapier history CSV; 4) get_next_interview_batch (max 10 questions total); 5) build_integration_roadmap; 6) generate_automation_handoff for the First Domino. Never ask for passwords or API keys in chat.",
+  "initialization_instructions": "StackLens maps a business's tools and work to rank what AI should take over. Order: 1) start_or_resume_audit; 2) ingest_agent_context; 3) with the user's OK, count work in their connected apps or files and send it with record_business_activity; offer start_connector_scan only for available_providers; 4) get_next_interview_batch (max 10 questions total); 5) build_integration_roadmap; 6) generate_automation_handoff, then offer to run it. Never ask for passwords or API keys.",
   "ui_resources": [
     {
       "uri": "ui://stacklens/audit-panel.html",
@@ -363,6 +363,266 @@
           },
           "workflows_inferred": {
             "type": "integer"
+          },
+          "confidence_scores": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "name": "record_business_activity",
+      "description": "Records counts of work in one system the user agreed to include: stages of a pipeline, queue or job board, recurring tasks, and automations already running. The system can be anything a business runs on, such as an app, a legacy program, a spreadsheet, a shared inbox or paper. Send stage names, task names and counts only, never customer names, record contents or message text. Sending the same item again replaces its counts.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "audit_run_id",
+          "source"
+        ],
+        "properties": {
+          "audit_run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "object",
+            "required": [
+              "tool",
+              "access"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "tool": {
+                "type": "string",
+                "maxLength": 100,
+                "description": "What the business calls the system, e.g. Sage 50, Orders spreadsheet, Paper job book."
+              },
+              "access": {
+                "type": "string",
+                "enum": [
+                  "connected_app",
+                  "file",
+                  "conversation"
+                ],
+                "description": "How you got the counts: read from a connected app; from a file, export, scan, photo or screenshot; or told by the user."
+              }
+            }
+          },
+          "processes": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "kind",
+                "stages"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "crm_pipeline",
+                    "ticket_queue",
+                    "approval_chain",
+                    "project_board"
+                  ],
+                  "description": "project_board covers anything else that moves through steps, such as jobs, orders or repairs."
+                },
+                "stages": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 30,
+                  "description": "In order, first to last.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "entered_30d"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "entered_30d": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Items that reached this stage in the last 30 days."
+                      },
+                      "open_now": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Items in this stage now."
+                      },
+                      "stuck_now": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Of those, items waiting far longer than usual."
+                      },
+                      "median_hours": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "Typical hours an item waits here."
+                      },
+                      "moved_by": {
+                        "type": "string",
+                        "enum": [
+                          "person",
+                          "automation",
+                          "unknown"
+                        ],
+                        "description": "Who usually moves items on from here."
+                      },
+                      "done_today": {
+                        "type": "string",
+                        "maxLength": 1000,
+                        "description": "What a person does at this stage now, and in which programs. Roles, not names."
+                      },
+                      "done": {
+                        "type": "boolean",
+                        "description": "True for end stages such as Won, Lost or Closed."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "recurring_work": {
+            "type": "array",
+            "maxItems": 30,
+            "description": "Repeating tasks a person does, such as replying to customer emails or copying invoices into accounting.",
+            "items": {
+              "type": "object",
+              "required": [
+                "title",
+                "times_30d"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "description": "The task as an action, with no names of people or customers."
+                },
+                "times_30d": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Times it happened in the last 30 days."
+                },
+                "tools": {
+                  "type": "array",
+                  "maxItems": 10,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "description": "Where the task is done, if not only in the source."
+                },
+                "minutes_each": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 10000,
+                  "description": "Only if the user said or the app records it. Leave out otherwise."
+                },
+                "starts_when": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "What sets the task off, e.g. a supplier invoice arrives by email."
+                },
+                "done_today": {
+                  "type": "string",
+                  "maxLength": 1000,
+                  "description": "How people do it now: the programs and files used, what is typed where, what is checked by eye. Roles, not names."
+                }
+              }
+            }
+          },
+          "automations": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "status"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "paused",
+                    "erroring",
+                    "unknown"
+                  ]
+                },
+                "runs_30d": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "failed_runs_30d": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "tools": {
+                  "type": "array",
+                  "maxItems": 10,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                }
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "source_tool",
+          "processes_recorded",
+          "automations_recorded",
+          "workflows_recorded",
+          "confidence_scores"
+        ],
+        "properties": {
+          "source_tool": {
+            "type": "string"
+          },
+          "processes_recorded": {
+            "type": "integer"
+          },
+          "automations_recorded": {
+            "type": "integer"
+          },
+          "workflows_recorded": {
+            "type": "integer"
+          },
+          "tools_recorded": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "confidence_scores": {
             "type": "object"
@@ -1071,7 +1331,7 @@
     },
     {
       "name": "generate_automation_handoff",
-      "description": "Turns one ranked roadmap item (default: the First Domino) into a build spec: trigger, steps, apps, data mapping, guardrail, and a 10-run shadow test completed within 24 hours, exported as n8n workflow JSON, Make blueprint JSON, Zapier step list or a Codex build prompt.",
+      "description": "Turns one ranked roadmap item (default: the First Domino) into instructions the AI assistant can run itself: which apps to use, steps, guardrail and a 10-item test on finished work. Can instead export n8n workflow JSON, a Make blueprint, a Zapier step list or a Codex build prompt.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": false,
@@ -1106,7 +1366,7 @@
               "n8n",
               "custom_code"
             ],
-            "description": "Defaults to the roadmap's recommended path."
+            "description": "Leave out to use the recommended one. native_connector means the AI assistant runs it. Pick zapier, make or n8n only if the user uses it."
           }
         },
         "additionalProperties": false

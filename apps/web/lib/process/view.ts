@@ -38,11 +38,13 @@ type MapOut = { kind: string; name: string; source_tool_slug: string; items_ente
   steps: { position: number; name: string; items_open: number | null; items_stuck: number | null; median_dwell_hours: number | null; manual_touch: boolean | null }[] };
 type AutoOut = { name: string; platform_slug: string; status: string; runs_30d: number | null; failed_runs_30d: number | null };
 
+const toolLabel = (slug: string) => slug.replace(/^custom:/, '').replace(/_/g, ' ');
+
 export function processMarkdown(maps: MapOut[], autos: AutoOut[]) {
-  if (!maps.length && !autos.length) return 'No processes found yet. Connect a CRM, help desk, approvals or automation tool and run start_connector_scan.';
+  if (!maps.length && !autos.length) return 'No processes found yet. Count the work in the apps this business uses and send it with record_business_activity.';
   const out: string[] = ['# Processes'];
   for (const m of maps) {
-    out.push(`\n## ${m.name} (${m.kind.replace(/_/g, ' ')}, ${m.source_tool_slug})`);
+    out.push(`\n## ${m.name} (${m.kind.replace(/_/g, ' ')}, ${toolLabel(m.source_tool_slug)})`);
     out.push(`${m.items_entered_30d ?? 0} in last 30 days${m.median_cycle_hours !== null ? `, median ${m.median_cycle_hours} h end to end` : ''}.`);
     for (const s of m.steps) {
       const bits = [s.items_open !== null ? `${s.items_open} open` : '', s.items_stuck ? `**${s.items_stuck} stuck**` : '',
@@ -52,7 +54,7 @@ export function processMarkdown(maps: MapOut[], autos: AutoOut[]) {
   }
   if (autos.length) {
     out.push('\n## Automations');
-    for (const a of autos) out.push(`- ${a.status === 'erroring' || a.status === 'paused' ? `**${a.status}** ` : ''}${a.name} (${a.platform_slug})${a.runs_30d !== null ? ` — ${a.runs_30d} runs, ${a.failed_runs_30d ?? 0} failed in 30 days` : ''}`);
+    for (const a of autos) out.push(`- ${a.status === 'erroring' || a.status === 'paused' ? `**${a.status}** ` : ''}${a.name} (${toolLabel(a.platform_slug)})${a.runs_30d !== null ? ` — ${a.runs_30d} runs, ${a.failed_runs_30d ?? 0} failed in 30 days` : ''}`);
   }
   return out.join('\n');
 }

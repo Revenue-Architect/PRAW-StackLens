@@ -21,7 +21,7 @@ export async function buildRoadmap(ctx: MemberContext, input: { audit_run_id: st
     const autos = await tx.select().from(schema.automationInventory).where(eq(schema.automationInventory.auditRunId, run.id));
     const rate = ws.defaultHourlyRate !== null ? Number(ws.defaultHourlyRate) : null;
     const hosts = (input.target_hosts?.length ? input.target_hosts : ['chatgpt', 'claude', 'hermes']) as Host[];
-    const deploy = run.deploymentPrefsJson as { first_domino_key?: string; surface?: string };
+    const deploy = run.deploymentPrefsJson as { first_domino_key?: string; surface?: string; host_agent?: Host };
     // A locked delivery surface narrows the hosts we route through.
     const routeHosts = deploy.surface && hosts.includes(deploy.surface as Host) ? [deploy.surface as Host] : hosts;
 
@@ -35,7 +35,9 @@ export async function buildRoadmap(ctx: MemberContext, input: { audit_run_id: st
     });
     const items = rankRoadmap({
       workflows, hosts: routeHosts, hourlyRate: rate,
-      tools: tools.map((t) => ({ slug: t.canonicalSlug, name: t.displayName, riskTier: t.riskTier, abandoned: t.verificationStatus === 'abandoned' })),
+      tools: tools.map((t) => ({ slug: t.canonicalSlug, name: t.displayName, riskTier: t.riskTier, abandoned: t.verificationStatus === 'abandoned',
+        ...(assistantCanReach(t.evidenceSignals) ? { connectedIn: deploy.host_agent ?? 'chatgpt' } : {}),
+        exportable: 'agent_read:file' in t.evidenceSignals })),
       catalog: catalog.map((c) => ({ ...c })),
     });
     const first = pickFirstDomino(items, deploy.first_domino_key);
@@ -79,13 +81,16 @@ export async function buildRoadmap(ctx: MemberContext, input: { audit_run_id: st
   });
 }
 
-/** One line saying what a cost rests on, e.g. "42 a month (counted) × 6 min (typical for this kind of step) at $50/h (placeholder)". */
+/** The host agent read this tool through its own connection, or reported the app as connected. */
+const assistantCanReach = (e: Record<string, unknown>) => e.host_connected_app === true || 'agent_read:connected_app' in e;
+
+/** One line saying what a cost rests on, e.g. "42 a month (counted) × 6 min (typical for this kind of step) at $20/h (placeholder)". */
 type BasisFields = Pick<typeof schema.workflowCostEstimates.$inferSelect,
   'inputsJson' | 'minutesSource' | 'failureReworkHoursMonth' | 'runsPerMonth' | 'minutesPerRun' | 'hourlyRate'>;
 
 export function costBasis(e: BasisFields, currency: string) {
   const i = e.inputsJson as CostInputs & { runs_source?: string; rate_source?: string };
-  const runs = i.runs_source?.startsWith('measured') ? 'counted' : i.runs_source === 'frequency' ? 'from how often it happens' : 'as told';
+  const runs = i.runs_source === 'measured:agent_count' ? 'counted by your AI assistant' : i.runs_source?.startsWith('measured') ? 'counted' : i.runs_source === 'frequency' ? 'from how often it happens' : 'as told';
   const mins = e.minutesSource === 'interview' ? 'as told' : 'typical for this kind of step';
   const rate = i.rate_source === 'placeholder' ? 'placeholder' : i.rate_source === 'member' ? "owner's rate" : 'team rate';
   const cur = currency === 'USD' ? '$' : `${currency} `;

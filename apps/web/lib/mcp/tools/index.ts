@@ -6,6 +6,7 @@ import { canAdminister, createInvite, memberCount, requireMember, resolveMember,
 import { requireRun, startOrResumeRun, visibleConnectorGrants } from '../../audit/runs';
 import { SCANNABLE_NOW, isConfigured } from '../../connectors/registry';
 import { ingestAgentContext, type AgentContext } from '../../audit/ingest';
+import { recordBusinessActivity, type BusinessActivity } from '../../audit/activity';
 import { buildRoadmap } from '../../audit/roadmap';
 import { nextBatch, refreshScores, submitAnswers } from '../../interview/service';
 import { QUESTION_BUDGET } from '../../interview/planner';
@@ -14,7 +15,7 @@ import { db, schema } from '../../db/client';
 import { eq, sql } from 'drizzle-orm';
 
 export const M2_TOOLS = [
-  'start_or_resume_audit', 'invite_workspace_member', 'ingest_agent_context',
+  'start_or_resume_audit', 'invite_workspace_member', 'ingest_agent_context', 'record_business_activity',
   'get_next_interview_batch', 'submit_interview_answers', 'build_integration_roadmap',
 ] as const;
 
@@ -59,7 +60,17 @@ const handlers: Record<(typeof M2_TOOLS)[number], Handler> = {
       data: r,
       text: `Recorded ${r.matched_catalog_tools.length} known tools (${r.matched_catalog_tools.join(', ') || 'none'})`
         + `${r.unmatched_tools.length ? `, ${r.unmatched_tools.length} custom (${r.unmatched_tools.join(', ')})` : ''}`
-        + ` and ${r.workflows_inferred} recurring workflows.\n${scoresLine(r.confidence_scores)}\nNext: call get_next_interview_batch.`,
+        + ` and ${r.workflows_inferred} recurring workflows.\n${scoresLine(r.confidence_scores)}\nNext: ask which of the user's apps or files you may count work in, then call record_business_activity for each. If none, call get_next_interview_batch.`,
+    };
+  },
+
+  async record_business_activity(a: BusinessActivity, { sub }) {
+    const r = await recordBusinessActivity(await requireMember(sub), a);
+    const n = (k: number, one: string) => `${k} ${one}${k === 1 ? '' : 's'}`;
+    return {
+      data: r,
+      text: `Recorded from ${a.source.tool}: ${r.processes_recorded} process${r.processes_recorded === 1 ? '' : 'es'}, ${n(r.workflows_recorded, 'workflow')} and ${n(r.automations_recorded, 'automation')}.\n`
+        + `${scoresLine(r.confidence_scores)}\nNext: count work in the next app the user agreed to, or call get_next_interview_batch.`,
     };
   },
 

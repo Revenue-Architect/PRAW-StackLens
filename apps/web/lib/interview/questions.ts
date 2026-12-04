@@ -148,14 +148,14 @@ export const BANK: QuestionDef[] = [
       const measured = top.filter((w) => w.measuredPerMonth);
       const asked = top.filter((w) => !w.measuredPerMonth);
       return [
-        measured.length ? `We counted ${list(measured.map((w) => `${w.title} (${w.measuredPerMonth} a month)`))}: how many minutes does each one take a person, and how painful is it (1-5)?` : '',
+        measured.length ? `On record: ${list(measured.map((w) => `${w.title} (${w.measuredPerMonth} a month)`))}. How many minutes does each one take a person, and how painful is it (1-5)?` : '',
         asked.length ? `For ${list(asked.map((w) => w.title))}: how many times a week does each happen, how many minutes does each take, and how painful is it (1-5)?` : '',
       ].filter(Boolean).join(' ');
     },
     schema: (v) => ({
       ...withEnum(json(ANSWERS.workflow_economics), ['properties', 'items', 'items', 'properties', 'workflow_key'],
         v.workflows.slice(0, 5).map((w) => w.key), v.workflows.slice(0, 5).map((w) => w.title)),
-      // Workflows whose runs were counted by a scan: the form asks only for minutes and pain.
+      // Workflows whose runs are already on record: the form asks only for minutes and pain.
       'x-measured': v.workflows.slice(0, 5).filter((w) => w.measuredPerMonth).map((w) => w.key),
     }),
   },

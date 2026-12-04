@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "stacklens-auditor",
   "version": "1.0.0",
-  "description": "Maps a business's tools, processes and automations, prices each workflow, and ranks where AI and automation save the most.",
+  "description": "Finds the repetitive work in a business, whatever it runs on, prices it, and helps ChatGPT take over the first job.",
   "author": {
     "name": "P & R Agentic Works",
     "email": "support@agenticworks.ca",
@@ -20,8 +20,8 @@
     "com.openai": {
       "interface": {
         "displayName": "StackLens",
-        "shortDescription": "Find your AI automation wins",
-        "longDescription": "StackLens maps the software your business actually uses, the processes it runs on, and the automations already in place, then ranks where AI and automation will save the most money. It reads CRM pipelines, ticket queues and approval chains to find stuck, manual, high-volume steps, checks Zapier, Make and n8n for automations that are failing, and with admin consent inventories every app used across Google Workspace or Microsoft 365. Teammates can join from their own ChatGPT accounts. A short adaptive interview (never more than 10 questions) fills the gaps. Each workflow gets a monthly cost with the evidence behind it, and the top recommendation comes with a ready-to-build spec (n8n, Make, Zapier or a Codex prompt) and a 10-run shadow test you can finish in a day.",
+        "shortDescription": "Find work AI can take over",
+        "longDescription": "StackLens finds the repetitive work in your business, puts a monthly cost on it, and helps ChatGPT take over the first job. It works with whatever you run on: modern apps, custom software, old desktop programs, spreadsheets, a shared inbox or a paper job book. You choose what ChatGPT may look at. It counts the work in your connected apps, exports, photos or screenshots, or asks you to walk through the last real case, and sends StackLens only names of stages and tasks, counts, and how the work is done. A short interview (never more than 10 questions) fills the gaps, and teammates can add their part from their own ChatGPT accounts. You get a ranked list of work with the monthly cost and the evidence behind each number, the places where things get stuck, and automations that are failing. For the top job, StackLens writes instructions ChatGPT can follow itself, starting with a test on 10 finished items where nothing is changed or sent. Already use Zapier, Make or n8n? It can export to those too.",
         "developerName": "P & R Agentic Works",
         "category": "Productivity",
         "capabilities": [],
@@ -30,9 +30,9 @@
         "privacyPolicyURL": "https://stacklens.agenticworks.ca/privacy",
         "termsOfServiceURL": "https://stacklens.agenticworks.ca/terms",
         "defaultPrompt": [
-          "Audit my tools and find where AI can save me time",
-          "Scan my workspace for automation opportunities",
-          "What should I automate first?"
+          "Find the repetitive work in my business that AI could take over",
+          "We run on spreadsheets and old software. What should I automate first?",
+          "What is our manual work costing us each month?"
         ],
         "logo": "./assets/logo.png",
         "composerIcon": "./assets/logo.png"
@@ -48,16 +48,16 @@
               "expected_behavior": "Creates or resumes an audit, records known tools from context, and shows confidence scores with 10 questions remaining."
             },
             {
-              "description": "Scans a CRM pipeline and finds manual stages",
-              "prompt": "Scan our HubSpot pipeline and show me where deals get stuck.",
-              "tools_triggered": "start_connector_scan, get_process_map",
-              "expected_behavior": "Returns a connect link for HubSpot consent if needed, then lists each pipeline stage with volume, stuck items and whether moves are manual. No records are changed."
+              "description": "Records work counted in a file from a legacy system",
+              "prompt": "We use an old accounting program and a spreadsheet. Last month we typed in 120 supplier invoices by hand, about 5 minutes each. The admin opens the PDF and types the total and due date. Add that to my audit.",
+              "tools_triggered": "start_or_resume_audit, record_business_activity",
+              "expected_behavior": "Records the task with 120 runs and 5 minutes each as told by the user, without asking for a login or a connection, and confirms what was recorded."
             },
             {
-              "description": "Issues an upload link for automation history",
-              "prompt": "I exported my Zapier task history as a CSV. Check which Zaps are failing.",
-              "tools_triggered": "get_export_upload_link",
-              "expected_behavior": "Returns a single-use upload link that expires in 15 minutes and explains that it takes the run-history CSV."
+              "description": "Shows where work gets stuck",
+              "prompt": "Our repair jobs go New, Waiting for parts, In repair, Done. Last month 40 came in, 35 reached Waiting for parts, 30 reached In repair and 28 were finished. 9 are waiting for parts now and 4 of those are very late. We move them by hand. Where do we get stuck?",
+              "tools_triggered": "start_or_resume_audit, record_business_activity, get_process_map",
+              "expected_behavior": "Records the four stages with their counts and reports Waiting for parts as the stuck stage, with 9 open and 4 stuck."
             },
             {
               "description": "Runs the capped interview",
@@ -66,10 +66,10 @@
               "expected_behavior": "Asks 2 to 3 questions per turn and never more than 10 in total."
             },
             {
-              "description": "Builds the priced roadmap and hands off the first automation",
-              "prompt": "Give me my roadmap and build the first automation.",
+              "description": "Prices the work and hands the first job to ChatGPT",
+              "prompt": "Give me my roadmap and take on the first job.",
               "tools_triggered": "build_integration_roadmap, generate_automation_handoff",
-              "expected_behavior": "Returns ranked workflows with monthly cost and cost basis, then a build spec for the First Domino with an export and a 10-run shadow test to finish within 24 hours."
+              "expected_behavior": "Returns ranked work with monthly cost and cost basis, then instructions ChatGPT can follow for the First Domino and an offer to test them on 10 finished items, with nothing changed or sent."
             }
           ],
           "negative": [
@@ -89,7 +89,7 @@
         }
       },
       "publication": {
-        "release_notes": "First release: business audit, read-only source scans, a capped interview, a priced roadmap and a build spec for the first automation."
+        "release_notes": "First release: an audit of any business, a capped interview, a priced roadmap, and instructions ChatGPT can follow for the first job."
       }
     }
   }

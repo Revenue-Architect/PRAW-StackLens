@@ -174,12 +174,12 @@ describe('business-wide discovery', () => {
     const rm = (await call(oc, 'build_integration_roadmap', { audit_run_id: run })).structuredContent;
     expect(rm.first_domino.monthly_cost).toBeGreaterThan(0);
     expect(rm.first_domino.cost_method).toBe('measured_volume');
-    expect(rm.first_domino.cost_basis).toMatch(/a month \(counted\) × \d+ min \(typical for this kind of step\) at \$50\/h \(placeholder\)/);
+    expect(rm.first_domino.cost_basis).toMatch(/a month \(counted\) × \d+ min \(typical for this kind of step\) at \$20\/h \(placeholder\)/);
     const costs = rm.workflow_costs.map((c: any) => c.monthly_cost);
     expect(costs).toEqual([...costs].sort((a: number, b: number) => b - a));
     expect(rm.broken_automations.map((b: any) => b.name)).toEqual(expect.arrayContaining(['Invoice reminders']));
     expect(rm.broken_automations.find((b: any) => b.name === 'Invoice reminders')).toMatchObject({
-      monthly_cost: 12.5, cost_basis: '1 failed run in 30 days × 15 min estimated at USD 50/h (placeholder)',
+      monthly_cost: 5, cost_basis: '1 failed run in 30 days × 15 min estimated at USD 20/h (placeholder)',
     });
     expect(rm.summary_markdown).toContain('### Fix first');
     const followUp = rm.workflow_costs.find((c: any) => c.title.startsWith('Follow up after'));
@@ -188,7 +188,7 @@ describe('business-wide discovery', () => {
     const h = (await call(oc, 'generate_automation_handoff', { audit_run_id: run })).structuredContent;
     expect(h).toMatchObject({ workflow_title: rm.first_domino.title, build_target: 'native_connector', export_format: 'codex_prompt_md' });
     expect(h.shadow_test).toMatchObject({ runs_required: 10, time_limit_hours: 24 });
-    expect(h.export_payload).toContain('## Shadow test (10 runs within 24 hours)');
+    expect(h.export_payload).toContain('## First, test on 10 finished items');
     const n8n = (await call(oc, 'generate_automation_handoff', { audit_run_id: run, build_target: 'n8n' })).structuredContent;
     expect(n8nWorkflowSchema.safeParse(JSON.parse(n8n.export_payload)).success).toBe(true);
     const mk = (await call(oc, 'generate_automation_handoff', { audit_run_id: run, build_target: 'make' })).structuredContent;

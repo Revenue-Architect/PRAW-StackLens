@@ -103,6 +103,7 @@ Never persist raw email bodies, raw message contents, or raw chat transcripts in
 | Discovery Source | Access Mechanism | Exact Read-Only Scopes / Inputs | Extracted Passive Signals |
 |---|---|---|---|
 | **ChatGPT Context & Memory** | Bundled Skill calls `ingest_agent_context` | Visible ChatGPT memory, custom instructions, active conversation | Role summary, known tools, recurring prompt topics, connected apps, stated constraints |
+| **Any system the business runs on** (connected app, legacy program, spreadsheet, shared inbox, paper) | The host agent reads it with the user's OK and calls `record_business_activity`. `source.access` says how: `connected_app`, `file` (export, scan, photo, screenshot) or `conversation` | Stage names and counts, recurring tasks with times per month, what sets them off and how they are done today, automations with run counts. Never customer names, record contents or message text | `process_maps`, `automation_inventory`, priced `discovered_workflows`. Agent counts score 0.10 below our own scans; numbers the user recalled are `self_reported` |
 | **Google / M365 admin (org-wide)** | Admin OAuth, `scan_level: "admin"`, owner/admin role only | Google: `admin.directory.user.readonly`, `admin.directory.user.security` (third-party OAuth token inventory per user), `admin.reports.audit.readonly`. M365: `Directory.Read.All`, `Application.Read.All`, `AuditLog.Read.All` (admin consent) | Every third-party app granted by any user with seat counts, departments, last-used dates; shadow IT across the business |
 | **CRM pipelines** (HubSpot, Salesforce, Pipedrive) | OAuth; HubSpot `crm.objects.deals.read` + `crm.schemas.deals.read`; Pipedrive `deals:read`; Salesforce `api` (no read-only scope: app allowlist + read-only integration user) | Pipelines, stages, deal counts per stage, stage dwell times from stage-history fields, owner of each move (person vs workflow) | `process_maps(kind='crm_pipeline')` + `process_steps` with `manual_touch` and `items_stuck` |
 | **Ticket queues** (Zendesk, Intercom, Jira Service Mgmt) | OAuth; Zendesk `read`; Intercom read permissions; Jira `read:jira-work` | Queues/views, ticket volume 30d, first-response and resolution times, macro and trigger usage, tags that repeat | `process_maps(kind='ticket_queue')` |
@@ -158,7 +159,7 @@ Checked against vendor developer docs before app registration. Changes from the 
 
 ### Server Instructions (<= 512 chars, served via `server/discover`)
 ```text
-StackLens audits a user's tools, memory, and workflows to produce a prioritized AI integration roadmap. Always follow this order: 1) call start_or_resume_audit; 2) call ingest_agent_context with known user memory and tools; 3) offer passive cloud connectors via start_connector_scan and automation-history upload via get_export_upload_link; 4) call get_next_interview_batch (hard cap: 10 questions total); 5) call build_integration_roadmap. Never ask users for passwords or API keys in chat.
+StackLens maps a business's tools and work to rank what AI should take over. Order: 1) start_or_resume_audit; 2) ingest_agent_context; 3) with the user's OK, count work in their connected apps or files and send it with record_business_activity; offer start_connector_scan only for available_providers; 4) get_next_interview_batch (max 10 questions total); 5) build_integration_roadmap; 6) generate_automation_handoff, then offer to run it. Never ask for passwords or API keys.
 ```
 
 ### Tool Summary (Full JSON Schemas in `docs/MCP-TOOL-CONTRACTS.json`)
@@ -172,7 +173,8 @@ StackLens audits a user's tools, memory, and workflows to produce a prioritized 
 8. `build_integration_roadmap` — Joins confirmed stack, workflows, process maps and existing automations against `integration_catalog`, prices each workflow (Section 10), ranks integrations by ROI/friction, and outputs JSON + Markdown roadmap.
 9. `invite_workspace_member` — Owner/admin creates a single-use invite link; the teammate joins from their own ChatGPT account and adds their own signals and answers.
 10. `get_process_map` — Read-only view of pipelines, queues, approval chains and automations with stage volumes, stuck items and manual touches.
-11. `generate_automation_handoff` — Turns a roadmap item (default First Domino) into a build spec and export (n8n JSON, Make blueprint, Zapier step list, or Codex prompt) with a 10-run shadow test completed within 24 hours.
+11. `generate_automation_handoff` — Turns a roadmap item (default First Domino) into instructions the AI assistant runs itself, with a test on 10 finished items. Exports n8n JSON, a Make blueprint, a Zapier step list or a Codex prompt on request.
+12. `record_business_activity` — Records counts the host agent took from any system the user agreed to include.
 
 ---
 
@@ -255,7 +257,8 @@ confidence       = 0.9 measured volume + interview minutes; 0.7 measured volume 
 ## 11. Automation Handoff
 
 - `generate_automation_handoff` produces a build spec (trigger, ordered steps with app + action, field mapping, guardrail, rollback) and one export: `n8n_workflow_json`, `make_blueprint_json`, `zapier_steps_md`, or `codex_prompt_md`.
-- Build target follows the roadmap tier: native connector/official MCP → `native_connector`; aggregator → the platform the business already uses (from `automation_inventory`), else n8n; custom → `codex_prompt_md`.
+- Build target: the AI assistant runs the work (`native_connector`, written as plain instructions). The one exception is a workflow no connector or export reaches when the business already uses Zapier, Make or n8n (from `automation_inventory`). Other targets are built on request.
+- A tool counts as connected for a host when the host agent read it directly or listed it in `active_connected_apps`. A tool known only from a file takes the `export_file` path (readiness 1.0, friction 2.2).
 - Every handoff includes a shadow test: 10 real runs in draft/review mode within 24 hours, with pass criteria (outputs match what a person would have done, zero writes outside the guardrail). Status moves `draft → exported → shadow_testing → live`.
 
 ## 12. Security, Privacy & OpenAI Directory Checklist
