@@ -14,7 +14,7 @@ const EnvSchema = z.object({
   OPENAI_APPS_CHALLENGE_TOKEN: z.string().optional(),
   // 'dev' enables the local email sign-in form. 'oidc' delegates sign-in to an upstream OpenID provider.
   AUTH_MODE: z.enum(['dev', 'oidc']).default('dev'),
-  OIDC_ISSUER: z.string().url().optional(),
+  OIDC_ISSUER: z.preprocess((v) => v === '' ? undefined : v, z.string().url().optional()),
   OIDC_CLIENT_ID: z.string().optional(),
   OIDC_CLIENT_SECRET: z.string().optional(),
   // Third-party connector apps (read-only scans). A provider without credentials shows as "not configured".

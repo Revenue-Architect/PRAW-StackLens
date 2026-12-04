@@ -71,8 +71,10 @@ function validateMetadata(meta: Record<string, unknown>): { redirectUris: string
   for (const u of redirectUris) if (!isValidRedirectUri(u)) throw invalidRedirectUri(`redirect_uri not allowed: ${u}`);
   const method = meta.token_endpoint_auth_method ?? 'none';
   if (method !== 'none') throw invalidClientMetadata('only public clients (token_endpoint_auth_method "none") are supported');
-  const grants = (meta.grant_types as unknown[] | undefined) ?? ['authorization_code'];
-  if (!grants.every((g) => g === 'authorization_code' || g === 'refresh_token')) throw invalidClientMetadata('unsupported grant_types');
+  const grants = meta.grant_types === undefined ? ['authorization_code'] : meta.grant_types;
+  if (!Array.isArray(grants) || !grants.includes('authorization_code') || !grants.every((g) => g === 'authorization_code' || g === 'refresh_token')) {
+    throw invalidClientMetadata('unsupported grant_types');
+  }
   const name = typeof meta.client_name === 'string' ? meta.client_name.slice(0, 200) : null;
   return { redirectUris: redirectUris as string[], clientName: name };
 }
@@ -86,6 +88,7 @@ async function resolveCimd(clientId: string): Promise<ResolvedClient> {
   if (status !== 200) throw invalidClient(`client metadata document returned HTTP ${status}`);
   let meta: Record<string, unknown>;
   try { meta = JSON.parse(body); } catch { throw invalidClient('client metadata document is not JSON'); }
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) throw invalidClient('client metadata document must be a JSON object');
   if (meta.client_id !== clientId) throw invalidClient('client metadata client_id does not match its URL');
   if ('client_secret' in meta) throw invalidClient('client metadata must not contain a secret');
   const { redirectUris, clientName } = validateMetadata(meta);

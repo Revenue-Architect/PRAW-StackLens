@@ -142,4 +142,16 @@ describe('OAuth 2.1 authorization server', () => {
     const wrongResource = await authorize(cid, pkce().c, null, { resource: 'https://other.example/mcp' });
     expect(new URL(wrongResource.headers.get('location')!).searchParams.get('error')).toBe('invalid_target');
   });
+
+  it('returns OAuth errors for malformed registration and CIMD metadata', async () => {
+    const res = await register(new Request(`${BASE}/api/oauth/register`, { method: 'POST', body: JSON.stringify({
+      redirect_uris: [REDIRECT], grant_types: 'authorization_code',
+    }) }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('invalid_client_metadata');
+    setCimdFetcher(async () => ({ status: 200, body: 'null' }));
+    const r = await token({ client_id: 'https://chatgpt.com/oauth/malformed-document.json', grant_type: 'authorization_code' });
+    expect(r.status).toBe(401);
+    expect((await r.json()).error).toBe('invalid_client');
+  });
 });
