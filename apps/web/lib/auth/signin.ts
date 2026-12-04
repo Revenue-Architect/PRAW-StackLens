@@ -9,7 +9,7 @@ const OIDC_COOKIE = 'sl_oidc';
 
 /** Only same-origin authorize and invite URLs may be returned to after sign-in. */
 export function safeReturnTo(v: string | null): string {
-  return v && (v.startsWith('/api/oauth/authorize?') || v.startsWith('/join?')) && !v.includes('//') ? v : '/';
+  return v && (v.startsWith('/api/oauth/authorize?') || v.startsWith('/join?') || /^\/api\/oauth\/connectors\/[a-z0-9_]+\/start\?/.test(v)) && !v.includes('//') ? v : '/';
 }
 
 const secure = () => env().PUBLIC_BASE_URL.startsWith('https://');

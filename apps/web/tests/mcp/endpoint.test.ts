@@ -3,6 +3,7 @@ import contracts from '../../../../docs/MCP-TOOL-CONTRACTS.json';
 import { GET as mcpGet, DELETE as mcpDelete } from '../../app/mcp/route';
 import { GET as challenge } from '../../app/.well-known/openai-apps-challenge/route';
 import { M2_TOOLS } from '../../lib/mcp/tools';
+import { M3_TOOLS } from '../../lib/mcp/tools/scan';
 import { SERVER_INSTRUCTIONS } from '../../lib/mcp/server';
 import { createTask } from '../../lib/mcp/tasks';
 import { resolveMember } from '../../lib/audit/members';
@@ -23,7 +24,7 @@ describe('POST /mcp (stateless 2026-07-28)', () => {
     const u = await newUser();
     const client = await mcpClient(u.token);
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual([...M2_TOOLS].sort());
+    expect(tools.map((t) => t.name).sort()).toEqual([...M2_TOOLS, ...M3_TOOLS].sort());
     for (const t of tools) {
       const c = (contracts.tools as any[]).find((x) => x.name === t.name);
       expect(t.annotations).toMatchObject(c.annotations);

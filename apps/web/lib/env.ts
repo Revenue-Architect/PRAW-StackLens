@@ -17,6 +17,19 @@ const EnvSchema = z.object({
   OIDC_ISSUER: z.string().url().optional(),
   OIDC_CLIENT_ID: z.string().optional(),
   OIDC_CLIENT_SECRET: z.string().optional(),
+  // Third-party connector apps (read-only scans). A provider without credentials shows as "not configured".
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  MICROSOFT_CLIENT_ID: z.string().optional(),
+  MICROSOFT_CLIENT_SECRET: z.string().optional(),
+  MICROSOFT_TENANT: z.string().default('common'),
+  INTUIT_CLIENT_ID: z.string().optional(),
+  INTUIT_CLIENT_SECRET: z.string().optional(),
+  INTUIT_ENVIRONMENT: z.enum(['sandbox', 'production']).default('production'),
+  // Max upload size for ChatGPT export archives, in MB.
+  UPLOAD_MAX_MB: z.coerce.number().int().positive().default(512),
+  // 'off' disables in-process pg-boss workers (e.g. when a separate worker process runs them).
+  JOBS_IN_PROCESS: z.enum(['on', 'off']).default('on'),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
   REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(60 * 60 * 24 * 30),
 });

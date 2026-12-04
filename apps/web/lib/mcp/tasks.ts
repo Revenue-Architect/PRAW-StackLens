@@ -47,7 +47,7 @@ export async function createTask(ctx: MemberContext, auditRunId: string, toolNam
   const now = new Date();
   const [row] = await db().insert(schema.mcpTasks).values({
     taskId: randomToken(32), workspaceId: ctx.workspaceId, memberId: ctx.memberId, auditRunId, toolName,
-    status: 'working', statusMessage: statusMessage ?? null, expiresAt: new Date(now.getTime() + TASK_TTL_MS),
+    status: 'working', statusMessage: statusMessage ?? null, expiresAt: new Date(now.getTime() + TASK_TTL_MS), createdAt: now, updatedAt: now,
   }).returning();
   return row;
 }
