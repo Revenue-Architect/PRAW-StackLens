@@ -1,5 +1,5 @@
 // StackLens Conversation Panel: a 5-tab cockpit. The next action is always the biggest button on screen.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { App } from '@modelcontextprotocol/ext-apps';
 import { call, isHandoff, isPanelState, isRoadmap, type Handoff, type PanelState, type Roadmap } from './api';
 import { ProcessesTab, RoadmapTab, SourcesTab, StackTab, InterviewTab, download } from './tabs';
@@ -60,6 +60,7 @@ export function Panel({ app, initial }: { app: App; initial: PanelState | null }
   if (state.status === 'no_audit') {
     return (
       <div className="shell center">
+        <span className="mark hero-mark">StackLens</span>
         <button className="primary hero" disabled={!!busy} onClick={() => run('Starting', async () => {
           await call(app, 'start_or_resume_audit', { host_agent: 'chatgpt' });
           setState(await call<PanelState>(app, 'open_audit_panel', {}));
@@ -72,17 +73,18 @@ export function Panel({ app, initial }: { app: App; initial: PanelState | null }
   return (
     <div className="shell">
       <header className="top">
-        <div className="pills">
-          {PILLS.map((p) => {
-            const v = state.confidence_scores[p.key] ?? 0;
-            return <span key={p.key} className={`pill ${v >= READY ? 'ready' : v >= 0.4 ? 'mid' : 'low'}`}>{p.label} <b>{Math.round(v * 100)}%</b></span>;
-          })}
-          <span className="pill count">{state.questions_asked} / 10 questions used</span>
+        <div className="bar">
+          <span className="mark">StackLens</span>
+          <div className="pills">
+            {PILLS.map((p) => {
+              const v = state.confidence_scores[p.key] ?? 0;
+              return <span key={p.key} className={`pill ${v >= READY ? 'ready' : v >= 0.4 ? 'mid' : 'low'}`}>{p.label} <b>{Math.round(v * 100)}%</b></span>;
+            })}
+          </div>
+          <span className="count"><b>{state.questions_asked}</b> / 10 questions used</span>
         </div>
         <NextAction ctx={ctx} />
-        <nav className="tabs" role="tablist">
-          {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}{badge(state, t.id)}</button>)}
-        </nav>
+        <Tabs tab={tab} setTab={setTab} state={state} />
       </header>
       {error && <div className="error" role="alert">{error}</div>}
       <main>
@@ -93,6 +95,25 @@ export function Panel({ app, initial }: { app: App; initial: PanelState | null }
         {tab === 'roadmap' && <RoadmapTab ctx={ctx} />}
       </main>
     </div>
+  );
+}
+
+/** Pill tabs on the frame; one indicator slides to the active tab. */
+function Tabs({ tab, setTab, state }: { tab: Tab; setTab: (t: Tab) => void; state: PanelState }) {
+  const nav = useRef<HTMLElement>(null);
+  const [ind, setInd] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const place = () => { const b = nav.current?.querySelector<HTMLElement>('button.on'); if (b) setInd({ x: b.offsetLeft, w: b.offsetWidth }); };
+    place();
+    const ro = new ResizeObserver(place);
+    if (nav.current) ro.observe(nav.current);
+    return () => ro.disconnect();
+  }, [tab, state]);
+  return (
+    <nav className="tabs" role="tablist" ref={nav}>
+      {ind && <span className="tab-ind" aria-hidden style={{ transform: `translateX(${ind.x}px)`, width: ind.w }} />}
+      {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}{badge(state, t.id)}</button>)}
+    </nav>
   );
 }
 

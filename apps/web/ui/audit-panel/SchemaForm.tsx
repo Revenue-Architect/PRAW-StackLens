@@ -123,7 +123,7 @@ function Control({ schema, value, onChange, extras, name }: { schema: S; value: 
     const labels: string[] = schema.items['x-labels'] ?? [];
     return (
       <div className="chips">
-        {(schema.items.enum as string[]).map((e, i) => (
+        {(schema.items.enum as string[]).map((e, i) => (!schema['x-show'] || schema['x-show'].includes(e) || sel.includes(e)) && (
           <button type="button" key={e} aria-pressed={sel.includes(e)} className={`chip ${sel.includes(e) ? 'on' : ''}`}
             onClick={() => onChange(sel.includes(e) ? sel.filter((x) => x !== e) : [...sel, e])}>{labels[i] ?? human(e)}</button>
         ))}

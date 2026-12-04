@@ -54,3 +54,8 @@ stateless MCP `2026-07-28` endpoint with the tasks extension, workspace members 
 interview and roadmap (M2), connector scans and ChatGPT export upload (M3), business-wide admin scans, process maps and
 automation inventory (M4), the cost-of-process model and automation handoffs with shadow tests (M5), and the MCP Apps
 Conversation Panel (M6), and the ChatGPT plugin ZIP builder (M7).
+
+The UI follows the Dayline identity with KaizenOS controls (Revenue-Architect/dayline `docs/08-ui-system.md`): a black frame
+(warm off-white in dark) around one floating panel, Hanken Grotesk, pill buttons and 10 px fields, vermilion only for the
+next action, ink ramps for process order, and status always shown with a glyph. Panel tokens live in
+`apps/web/ui/audit-panel/styles.css`; the standalone pages share `apps/web/lib/ui/brand.ts`.

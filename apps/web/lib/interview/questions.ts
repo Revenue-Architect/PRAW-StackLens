@@ -100,8 +100,14 @@ export const BANK: QuestionDef[] = [
     // Only tools nobody has confirmed or dropped yet are worth a question; the enum stays full so panel edits validate.
     available: (v) => v.tools.some((t) => t.verification === 'unverified'),
     text: (v) => `I found these tools: ${list(v.tools.filter((t) => t.verification === 'unverified').map((t) => t.name))}. Which does the business use today, which were dropped, and what's missing?`,
-    schema: (v) => withEnum(withEnum(json(ANSWERS.confirm_stack), ['properties', 'in_use', 'items'], toolEnum(v), v.tools.map((t) => t.name)),
-      ['properties', 'abandoned', 'items'], toolEnum(v), v.tools.map((t) => t.name)),
+    schema: (v) => {
+      const s = withEnum(withEnum(json(ANSWERS.confirm_stack), ['properties', 'in_use', 'items'], toolEnum(v), v.tools.map((t) => t.name)),
+        ['properties', 'abandoned', 'items'], toolEnum(v), v.tools.map((t) => t.name));
+      // The panel offers only the undecided tools as chips; x-show narrows the controls, not what validates.
+      const open = toolEnum(v, (t) => t.verification === 'unverified');
+      for (const k of ['in_use', 'abandoned']) (s.properties as Record<string, Record<string, unknown>>)[k]['x-show'] = open;
+      return s;
+    },
   },
   {
     key: 'missing_tools', dimension: 'software',

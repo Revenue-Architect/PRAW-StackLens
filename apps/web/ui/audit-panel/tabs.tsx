@@ -64,7 +64,7 @@ function DropZone({ ctx }: { ctx: Ctx }) {
   });
   const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) send(f); };
   return (
-    <label className={`drop ${over ? 'over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
+    <label className={`drop ${over ? 'over' : ''} ${done ? 'done' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
       <input type="file" accept=".zip,.json,.csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f); }} />
       <strong>{done ? `✓ ${done}` : 'Drop ChatGPT export (.zip) or automation history (.csv)'}</strong>
     </label>
@@ -76,7 +76,7 @@ function Team({ ctx }: { ctx: Ctx }) {
   return (
     <section className="team">
       <div className="members">
-        {(ctx.state.members ?? []).map((m, i) => <span key={i} className={`member ${m.joined ? '' : 'pending'}`}>{m.name}<small>{m.role}</small></span>)}
+        {(ctx.state.members ?? []).map((m, i) => <span key={i} className={`member ${m.joined ? '' : 'pending'}`}><Avatar name={m.name} />{m.name}<small>{m.role}</small></span>)}
       </div>
       {ctx.state.me?.can_admin && (invite
         ? <button className="secondary" onClick={() => navigator.clipboard?.writeText(invite)}>Copy invite link</button>
@@ -87,6 +87,13 @@ function Team({ ctx }: { ctx: Ctx }) {
       {invite && <input className="invite" readOnly value={invite} onFocus={(e) => e.target.select()} />}
     </section>
   );
+}
+
+/** Initials on one of four tints picked from the name, so a person keeps theirs. */
+function Avatar({ name }: { name: string }) {
+  const initials = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  const t = ([...name].reduce((a, c) => a + c.charCodeAt(0), 0) % 4) + 1;
+  return <span className="av" data-t={t} aria-hidden>{initials}</span>;
 }
 
 // ---------------- Discovered Stack ----------------
@@ -141,7 +148,8 @@ export function StackTab({ ctx }: { ctx: Ctx }) {
 
 function Conf({ v, confirmed }: { v: number; confirmed: boolean }) {
   const level = confirmed ? 'confirmed' : v >= 0.75 ? 'high' : v >= 0.5 ? 'mid' : 'low';
-  return <span className={`conf ${level}`}>{confirmed ? 'Confirmed' : `${Math.round(v * 100)}%`}</span>;
+  const tone = confirmed || level === 'high' ? 'ok' : level === 'mid' ? 'warn' : '';
+  return <span className={`conf sp ${tone} ${level}`}>{confirmed ? '✓ Confirmed' : `${Math.round(v * 100)}%`}</span>;
 }
 
 // ---------------- Processes ----------------
@@ -155,9 +163,9 @@ export function ProcessesTab({ ctx }: { ctx: Ctx }) {
         <section key={m.id} className="lane" data-map={m.kind}>
           <header><b>{m.name}</b><small>{m.kind.replace(/_/g, ' ')} · {m.items_entered_30d ?? 0} / 30 days{m.median_cycle_hours !== null ? ` · ${m.median_cycle_hours} h cycle` : ''}</small></header>
           <ol className="stages">
-            {m.steps.map((s) => (
-              <li key={s.position} className={`stage ${s.manual_touch ? 'manual' : ''} ${s.items_stuck ? 'stuck' : ''}`}>
-                <span className="stage-name">{s.manual_touch && <span className="hand" aria-label="moved by people">✋</span>}{s.name}</span>
+            {m.steps.map((s, i) => (
+              <li key={s.position} className={`stage ${s.manual_touch ? 'manual' : ''} ${s.items_stuck ? 'stuck' : ''}`} style={{ '--ramp': `var(--dl-ramp-${ramp(i, m.steps.length)})` } as React.CSSProperties}>
+                <span className="stage-name">{s.name}</span>
                 <span className="stage-nums"><b>{s.items_open ?? 0}</b> open{s.items_stuck ? <em>{s.items_stuck} stuck</em> : null}</span>
                 {s.median_dwell_hours !== null && <small>{s.median_dwell_hours} h</small>}
               </li>
@@ -170,7 +178,7 @@ export function ProcessesTab({ ctx }: { ctx: Ctx }) {
           <h3>Automations</h3>
           {autos.map((a) => (
             <div key={a.id} className={`auto ${a.status}`}>
-              <span className={`status ${a.status}`}>{a.status}</span>
+              <span className={`status sp ${STATUS[a.status]?.[0] ?? ''} ${a.status}`}>{STATUS[a.status]?.[1] ?? '○'} {a.status}</span>
               <b>{a.name}</b><small>{a.platform_slug}</small>
               <span className="numcell">{a.runs_30d ?? '—'} runs · <span className={a.failed_runs_30d ? 'badnum' : ''}>{a.failed_runs_30d ?? 0} failed</span></span>
             </div>
@@ -180,6 +188,10 @@ export function ProcessesTab({ ctx }: { ctx: Ctx }) {
     </div>
   );
 }
+
+/** Stages step from light grey to full ink by position (Dayline ramp 1-4). */
+const ramp = (i: number, n: number) => (n <= 1 ? 4 : 1 + Math.round((i / (n - 1)) * 3));
+const STATUS: Record<string, [string, string]> = { active: ['ok', '✓'], erroring: ['danger', '✕'], paused: ['warn', 'Ⅱ'], off: ['', '○'] };
 
 function EmptyGo({ ctx, label }: { ctx: Ctx; label: string }) {
   return <div className="empty"><button className="secondary" onClick={() => ctx.setTab('sources')}>{label}</button></div>;
@@ -242,7 +254,7 @@ export function RoadmapTab({ ctx }: { ctx: Ctx }) {
     <div className="stack-v">
       {fd && (
         <section className="domino" data-workflow={fd.workflow_id}>
-          <div className="cost-lead"><b>{money(fd.monthly_cost, cur)}</b><small>/month</small></div>
+          <div className="cost-lead"><b key={fd.monthly_cost} className="rise">{money(fd.monthly_cost, cur)}</b><small>/month</small></div>
           <div className="domino-body">
             <span className="eyebrow">First Domino</span>
             <h2>{fd.title}</h2>
@@ -298,7 +310,7 @@ function HandoffView({ ctx, h, onTarget }: { ctx: Ctx; h: Handoff; onTarget: (t:
           {TARGETS.map((t) => <button key={t.id} className={h.build_target === t.id ? 'on' : ''} disabled={!!ctx.busy} onClick={() => onTarget(t.id)}>{t.label}</button>)}
         </div>
       </header>
-      <div className="savings"><b>{h.expected_monthly_hours_saved} h</b><small>/mo back</small></div>
+      <div className="savings"><b key={h.expected_monthly_hours_saved} className="rise">{h.expected_monthly_hours_saved} h</b><small>/mo back</small></div>
       <ol className="shadow">
         <li className="shadow-head">Shadow test · {h.shadow_test.runs_required} runs · {h.shadow_test.time_limit_hours} h</li>
         {h.shadow_test.checklist.map((c, i) => (

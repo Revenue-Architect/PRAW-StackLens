@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { useApp, useDocumentTheme, useHostStyles } from '@modelcontextprotocol/ext-apps/react';
+import { useApp, useHostStyles } from '@modelcontextprotocol/ext-apps/react';
 import { Panel } from './Panel';
 import { isPanelState, type PanelState } from './api';
 import { useState } from 'react';
@@ -11,10 +11,9 @@ function Root() {
     onAppCreated: (a) => { a.ontoolresult = (r) => { const sc = (r as { structuredContent?: unknown }).structuredContent; if (isPanelState(sc)) setFirst(sc); }; },
   });
   useHostStyles(app, app?.getHostContext());
-  const theme = useDocumentTheme();
   if (error) return <div className="shell"><div className="error">{error.message}</div></div>;
   if (!app) return <div className="shell"><div className="loading">Loading…</div></div>;
-  return <div data-theme={theme}><Panel app={app} initial={first} /></div>;
+  return <Panel app={app} initial={first} />;
 }
 
 createRoot(document.getElementById('root')!).render(<Root />);

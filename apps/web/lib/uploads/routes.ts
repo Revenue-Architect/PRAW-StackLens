@@ -1,5 +1,6 @@
 // GET /upload?t=... : one drop zone. POST /api/uploads?t=... : raw file body, streamed.
 import { randomBytes } from 'node:crypto';
+import { BRAND_CSS } from '../ui/brand';
 import { consumeUploadToken, peekUploadToken, processChatGptExport, spoolToTemp, UploadError } from './service';
 
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -28,16 +29,14 @@ z.ondragover=(e)=>{e.preventDefault();z.classList.add('over')};z.ondragleave=()=
 z.ondrop=(e)=>{e.preventDefault();z.classList.remove('over');send(e.dataTransfer.files[0])};
 </script>`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Upload · StackLens</title>
-<style>:root{--bg:#0f172a;--card:#111c33;--fg:#f8fafc;--muted:#94a3b8;--accent:#38bdf8;--ok:#4ade80;--bad:#f87171}
-@media (prefers-color-scheme: light){:root{--bg:#f1f5f9;--card:#fff;--fg:#0f172a;--muted:#475569;--accent:#0369a1;--ok:#15803d;--bad:#b91c1c}}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;padding:16px}
-main{width:100%;max-width:480px;background:var(--card);border-radius:16px;padding:28px}h1{font-size:1.25rem;margin:0 0 16px}p{color:var(--muted)}
-.zone{display:grid;place-items:center;min-height:200px;border:2px dashed var(--accent);border-radius:14px;cursor:pointer;text-align:center;padding:16px;font-weight:600;color:var(--accent)}
-.zone.over{background:#38bdf822}.zone.busy{opacity:.7;cursor:progress}.zone.done{border-style:solid;border-color:var(--ok);color:var(--ok)}.zone.err{border-color:var(--bad);color:var(--bad)}
-.bar{height:6px;background:#64748b33;border-radius:3px;margin-top:12px;overflow:hidden}#fill{height:100%;width:0;background:var(--accent);transition:width .2s}</style></head>
-<body><main>${body}</main></body></html>`;
+<style>${BRAND_CSS}
+.zone{display:grid;place-items:center;min-height:200px;border:1.5px dashed var(--field);border-radius:14px;cursor:pointer;text-align:center;padding:16px;font-weight:600;color:var(--muted);transition:background-color 150ms ease,border-color 150ms ease}
+.zone.over{border-color:var(--ink);background:var(--sunk);color:var(--ink)}.zone.busy{cursor:progress}
+.zone.done{border-style:solid;border-color:transparent;background:var(--ok-wash);color:var(--ok-ink)}.zone.err{border-color:var(--danger-ink);background:var(--danger-wash);color:var(--danger-ink)}
+.bar{height:4px;background:var(--sunk);border-radius:2px;margin-top:12px;overflow:hidden}#fill{height:100%;width:0;background:var(--cta);transition:width .2s}</style></head>
+<body><span class="brand">StackLens</span><main>${body}</main></body></html>`;
   return new Response(html, { status: row ? 200 : 410, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY',
-    'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; connect-src 'self'; frame-ancestors 'none'` } });
+    'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; script-src 'nonce-${nonce}'; connect-src 'self'; frame-ancestors 'none'` } });
 }
 
 export async function handleUploadPost(req: Request): Promise<Response> {

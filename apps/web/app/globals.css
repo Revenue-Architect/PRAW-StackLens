@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
-:root { --bg: #f8fafc; --fg: #0f172a; --muted: #475569; --accent: #0369a1; }
-@media (prefers-color-scheme: dark) { :root { --bg: #0b1222; --fg: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; } }
-body { background: var(--bg); color: var(--fg); }
+/* Dayline identity: frame (black in light, warm off-white in dark) around one floating panel. */
+@font-face { font-family: "Hanken Grotesk Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url(/fonts/hanken-grotesk.woff2) format("woff2-variations"); }
+:root { --shell: #101012; --shell-ink: #ecece8; --panel: #fefefd; --sunk: #f6f6f4; --ink: #181818; --muted: #52525b; --cta: #ff5039; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --shell: #f1f1ee; --shell-ink: #181818; --panel: #17181a; --sunk: #232427; --ink: #ececea; --muted: #a9a9a3; --cta: #c9331e; color-scheme: dark; } }
+body { background: var(--shell); color: var(--ink); font-family: "Hanken Grotesk Variable", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.brand { display: inline-flex; align-items: center; gap: 8px; color: var(--shell-ink); font-weight: 700; letter-spacing: -.02em; font-size: 16px; }
+.brand::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--cta); }
+.panel { background: var(--panel); border-radius: 18px; padding: 28px; }
+.well { background: var(--sunk); border-radius: 12px; padding: 14px 16px; }
