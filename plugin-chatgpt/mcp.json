@@ -3,7 +3,7 @@
   "mcpServers": {
     "stacklens": {
       "type": "streamable-http",
-      "url": "https://api.yourdomain.com/mcp",
+      "url": "https://stacklens.agenticworks.ca/mcp",
       "extensions": {
         "com.openai": {
           "auth": {

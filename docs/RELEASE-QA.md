@@ -58,14 +58,22 @@ PostgreSQL seeded all 40 rows. Each primary domain resolved in DNS. Thirty-six r
 
 The attached ZIP matched the six source files under `plugin-chatgpt/` before this review. The development build packages the manifest, OAuth MCP configuration, logo, skill and two skill references. The public submission still needs a live HTTPS MCP endpoint, a verified domain, listing URLs and reviewer access. The MCP endpoint must complete OAuth and tool discovery from ChatGPT. [Plugin packaging](https://developers.openai.com/plugins/build/plugins), [Remote MCP review](https://developers.openai.com/plugins/deploy/app-review), [Submission](https://developers.openai.com/plugins/deploy/submission)
 
-| Where | Value to replace |
+| Where | State |
 | --- | --- |
-| `plugin-chatgpt/plugin.json` | `homepage` and `websiteURL` both use `https://yourdomain.com`. Other listing URLs are `https://yourdomain.com/support`, `https://yourdomain.com/privacy`, `https://yourdomain.com/terms` and `https://yourdomain.com/demo.mp4`. |
-| `plugin-chatgpt/mcp.json` | `https://api.yourdomain.com/mcp`. Pass the production URL through `--mcp-url` when building a release. |
-| `plugin-chatgpt/assets/logo.png` | Starter-pack logo. Confirm the listing artwork before submission. |
-| `README.md`, `scripts/build-chatgpt-zip.mts`, `apps/web/lib/env.ts` | `api.example.com` is a command or configuration example. Tests and smoke runs also use reserved `example` addresses. |
-| `apps/web/.env.example` | Set the production origin, Postgres URL, signing and encryption keys, OIDC provider and client, domain challenge token, and credentials for the vendors enabled at launch. |
+| `plugin-chatgpt/plugin.json` | Listing, support, privacy and terms URLs use `https://stacklens.agenticworks.ca`. `demo_recording_url` is still `https://yourdomain.com/demo.mp4`, so the release build exits 1 until the walkthrough is recorded. |
+| `plugin-chatgpt/mcp.json` | `https://stacklens.agenticworks.ca/mcp` |
+| `plugin-chatgpt/assets/logo.png` | Replaced the starter-pack artwork. |
+| Server settings | See [DEPLOY.md](DEPLOY.md). |
 | `apps/web/lib/handoff/exporters.ts` | Generated templates can contain `api.example.invalid`, `APPROVAL_WEBHOOK_URL`, empty model and email values and an unset Make webhook. Connect and map those fields per workflow. |
-| `apps/web/lib/connectors/oauth-flow.ts` | Zendesk and n8n input examples use `yourcompany.zendesk.com` and `n8n.yourcompany.com`. Users enter their own instance on the connect page. |
 
-The local release build exits 1 while the seven manifest URL fields use examples. The development ZIP exits 0 and emits seven warnings.
+## Changes for the plugin guidelines
+
+Checked against the [plugin guidelines](https://developers.openai.com/plugins/plugin-guidelines) on 2026-12-04.
+
+| Guideline | Change |
+| --- | --- |
+| 6.4 bars requesting full conversation histories. | Removed the ChatGPT history upload from the tool, upload page, panel, skill and review cases. `get_export_upload_link` takes an automation history CSV only. |
+| 4.2 and 6.4 limit collection to what the task needs. | The skill and `ingest_agent_context` now ask for business facts the user has shared, in place of everything in the host's memory. |
+| 4.2 bars collecting API keys. | Production sets `API_KEY_CONNECTORS=off`, which turns off Make and n8n. |
+| 1.2 asks for complete plugins. | ChatGPT and the panel offer only sources that are set up on the server. |
+| 1.4 requires reviewer access without MFA or emailed codes. | The login provider needs an email and password account for the reviewer. |

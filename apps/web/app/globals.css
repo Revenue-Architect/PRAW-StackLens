@@ -9,3 +9,10 @@ body { background: var(--shell); color: var(--ink); font-family: "Hanken Grotesk
 .brand::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--cta); }
 .panel { background: var(--panel); border-radius: 18px; padding: 28px; }
 .well { background: var(--sunk); border-radius: 12px; padding: 14px 16px; }
+.doc { line-height: 1.6; }
+.doc h1 { font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; }
+.doc h2 { font-size: 16px; font-weight: 700; margin-top: 26px; }
+.doc p, .doc ul { margin-top: 10px; }
+.doc ul { list-style: disc; padding-left: 20px; }
+.doc li + li { margin-top: 6px; }
+.doc .updated { color: var(--muted); font-size: 14px; margin-top: 4px; }

@@ -1,4 +1,5 @@
 import { headers } from 'next/headers';
+import { FooterLinks } from './doc';
 
 export default async function Home() {
   const h = await headers();
@@ -13,6 +14,7 @@ export default async function Home() {
           <code className="mt-1 block select-all break-all text-base font-semibold">{base.replace(/\/$/, '')}/mcp</code>
         </div>
       </section>
+      <FooterLinks />
     </main>
   );
 }
