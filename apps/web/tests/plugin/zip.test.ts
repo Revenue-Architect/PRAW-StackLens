@@ -53,8 +53,11 @@ describe('ChatGPT plugin ZIP builder', () => {
     expect(Object.keys(z).some((n) => n.split('/').some((s) => s.startsWith('.')))).toBe(false);
   });
 
-  it('--release refuses placeholder URLs', () => {
-    const r = build(['--release', `--out=${path.join(tmp, 'r.zip')}`]);
+  it('--release accepts the real plugin and refuses placeholder URLs', () => {
+    const ok = build(['--release', `--out=${path.join(tmp, 'ok.zip')}`]);
+    expect(ok.code, ok.out).toBe(0);
+    const dir = copyPlugin('placeholder', (d) => edit(d, 'plugin.json', (j) => { j.extensions['com.openai'].review.demo_recording_url = 'https://yourdomain.com/demo.mp4'; }));
+    const r = build(['--release', `--src=${dir}`, `--out=${path.join(tmp, 'r.zip')}`]);
     expect(r.code).toBe(1);
     expect(r.out).toMatch(/Placeholder URL in plugin\.json/);
   });

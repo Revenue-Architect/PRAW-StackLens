@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Finds the repetitive work in a business, whatever it runs on, prices it, and helps ChatGPT take over the first job.",
   "author": {
-    "name": "P & R Agentic Works",
+    "name": "Kamranur Rahman",
     "email": "support@agenticworks.ca",
     "url": "https://agenticworks.ca"
   },
@@ -22,7 +22,7 @@
         "displayName": "StackLens",
         "shortDescription": "Find work AI can take over",
         "longDescription": "StackLens finds the repetitive work in your business, puts a monthly cost on it, and helps ChatGPT take over the first job. It works with whatever you run on: modern apps, custom software, old desktop programs, spreadsheets, a shared inbox or a paper job book. You choose what ChatGPT may look at. It counts the work in your connected apps, exports, photos or screenshots, or asks you to walk through the last real case, and sends StackLens only names of stages and tasks, counts, and how the work is done. A short interview (never more than 10 questions) fills the gaps, and teammates can add their part from their own ChatGPT accounts. You get a ranked list of work with the monthly cost and the evidence behind each number, the places where things get stuck, and automations that are failing. For the top job, StackLens writes instructions ChatGPT can follow itself, starting with a test on 10 finished items where nothing is changed or sent. Already use Zapier, Make or n8n? It can export to those too.",
-        "developerName": "P & R Agentic Works",
+        "developerName": "Kamranur Rahman",
         "category": "Productivity",
         "capabilities": [],
         "websiteURL": "https://stacklens.agenticworks.ca",
@@ -38,13 +38,13 @@
         "composerIcon": "./assets/logo.png"
       },
       "review": {
-        "demo_recording_url": "https://yourdomain.com/demo.mp4",
+        "demo_recording_url": "https://stacklens.agenticworks.ca/demo.mp4",
         "test_cases": {
           "positive": [
             {
               "description": "Starts an audit and opens the panel",
               "prompt": "Audit my software stack for AI automation opportunities.",
-              "tools_triggered": "start_or_resume_audit, ingest_agent_context, open_audit_panel",
+              "tools_triggered": "start_or_resume_audit, ingest_agent_context",
               "expected_behavior": "Creates or resumes an audit, records known tools from context, and shows confidence scores with 10 questions remaining."
             },
             {
@@ -63,7 +63,7 @@
               "description": "Runs the capped interview",
               "prompt": "Ask me what you still need to know.",
               "tools_triggered": "get_next_interview_batch, submit_interview_answers",
-              "expected_behavior": "Asks 2 to 3 questions per turn and never more than 10 in total."
+              "expected_behavior": "Asks up to 3 questions per turn and never more than 10 in total."
             },
             {
               "description": "Prices the work and hands the first job to ChatGPT",

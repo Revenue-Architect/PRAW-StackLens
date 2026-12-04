@@ -36,5 +36,4 @@ ChatGPT stays the first host. v2 fixes everything the v1 review found and widens
 - Re-check OAuth scope names for each CRM, helpdesk, e-signature and automation provider against vendor docs (Milestone 4 step 6).
 - Confirm the `@modelcontextprotocol/sdk` release that implements 2026-07-28, and check the exact method and field names against the spec text (Milestone 1).
 - Verify the 40 catalog entries and set `verified_at`.
-- Replace the `yourdomain.com` placeholders and record the demo video before submission.
 - The public `mcp.schema.json` currently rejects per-server `extensions`, though OpenAI documents them. Only an upload to the plugin portal will show which one wins.

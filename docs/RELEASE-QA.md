@@ -2,7 +2,7 @@
 
 ## Local checks
 
-`pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm build` and `pnpm build:chatgpt-plugin` passed. PostgreSQL 16 and Chromium were enabled for the test run. Vitest reported `Test Files 27 passed (27)` and `Tests 151 passed (151)`.
+`pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm build` and `pnpm build:chatgpt-plugin` passed. PostgreSQL 16 and Chromium were enabled for the test run. Vitest reported `Test Files 27 passed (27)` and `Tests 153 passed (153)`.
 
 The production build completed a local audit over MCP 2026-07-28. The audit used local sign-in and a fixture-backed Make API. It connected the source, found an automation, confirmed HubSpot in the stack, used 9 of 10 interview questions, and produced the roadmap and handoff. The Chromium panel test also clicked **Build this** and downloaded the roadmap.
 
@@ -10,7 +10,7 @@ The baseline Windows run failed twice. The exporter comparison reported `Asserti
 
 ## Live run in ChatGPT
 
-On 2026-12-04 a fictional repair shop (Sage 50, an Excel jobs list, a shared Outlook inbox, a paper job book) went through the whole audit in ChatGPT against the live server: start, work recorded from conversation, the stuck stage, the interview, the roadmap with costs, and the first job's instructions. The run found three faults, now covered by tests: the open panel never caught up with later tool calls, "Shared Outlook inbox" was stored as an app with no connection, and the question-cap review case could not be enforced when ChatGPT writes its own questions. The password, payment and unrelated-request cases behaved as listed in `plugin.json`.
+On 2026-12-04 a fictional repair shop (Sage 50, an Excel jobs list, a shared Outlook inbox, a paper job book) went through the whole audit in ChatGPT against the live server: start, work recorded from conversation, the stuck stage, the interview, the roadmap with costs, and the first job's instructions. The run found three faults, now covered by tests: the open panel never caught up with later tool calls, "Shared Outlook inbox" was stored as an app with no connection, and the question-cap review case could not be enforced when ChatGPT writes its own questions. A second run on the new version, recorded as `apps/web/public/demo.mp4`, found three more, also fixed: ChatGPT kept showing the old panel until its address changed, the panel opened on the tool list when the roadmap opened it, and "Sage 50 (older accounting program)" became a second tool. The password, payment and unrelated-request cases behaved as listed in `plugin.json`.
 
 ## Vendor scopes
 
@@ -67,7 +67,7 @@ The attached ZIP matched the six source files under `plugin-chatgpt/` before thi
 
 | Where | State |
 | --- | --- |
-| `plugin-chatgpt/plugin.json` | Listing, support, privacy and terms URLs use `https://stacklens.agenticworks.ca`. `demo_recording_url` is still `https://yourdomain.com/demo.mp4`, so the release build exits 1 until the walkthrough is recorded. |
+| `plugin-chatgpt/plugin.json` | Listing, support, privacy and terms URLs use `https://stacklens.agenticworks.ca`. `demo_recording_url` is `https://stacklens.agenticworks.ca/demo.mp4`. The developer name is the verified individual. |
 | `plugin-chatgpt/mcp.json` | `https://stacklens.agenticworks.ca/mcp` |
 | `plugin-chatgpt/assets/logo.png` | Replaced the starter-pack artwork. |
 | Server settings | See [DEPLOY.md](DEPLOY.md). |
