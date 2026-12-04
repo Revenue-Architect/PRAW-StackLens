@@ -1,5 +1,6 @@
 // Tool definitions come straight from docs/MCP-TOOL-CONTRACTS.json so the served surface cannot drift from the contract.
 import contracts from '../../../../docs/MCP-TOOL-CONTRACTS.json';
+import { SCOPES } from '../auth/metadata';
 
 export type ToolContract = {
   name: string;
@@ -22,8 +23,11 @@ export const allContracts = () => [...byName.values()];
 export const contractMeta = contracts as unknown as { server_name: string; server_version: string; ui_resources: { uri: string }[] };
 
 /** Tool _meta with the MCP Apps UI link in both the current (`ui.resourceUri`) and legacy (`ui/resourceUri`) spellings. */
-export function toolMeta(c: ToolContract): Record<string, unknown> | undefined {
-  if (!c._meta) return undefined;
-  const uri = (c._meta.ui as { resourceUri?: string } | undefined)?.resourceUri;
-  return uri ? { ...c._meta, 'ui/resourceUri': uri } : c._meta;
+export function toolMeta(c: ToolContract): Record<string, unknown> {
+  const uri = (c._meta?.ui as { resourceUri?: string } | undefined)?.resourceUri;
+  return {
+    ...c._meta,
+    securitySchemes: [{ type: 'oauth2', scopes: SCOPES }],
+    ...(uri ? { 'ui/resourceUri': uri } : {}),
+  };
 }

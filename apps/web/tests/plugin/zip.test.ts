@@ -59,6 +59,12 @@ describe('ChatGPT plugin ZIP builder', () => {
     expect(r.out).toMatch(/Placeholder URL in plugin\.json/);
   });
 
+  it('reports the example MCP URL from the release command even when supplied as an override', () => {
+    const r = build(['--release', '--mcp-url=https://api.example.com/mcp', `--out=${path.join(tmp, 'example.zip')}`]);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('Server stacklens url is still a placeholder (https://api.example.com/mcp)');
+  });
+
   const bad: [string, (d: string) => void, RegExp][] = [
     ['hooks directory', (d) => { fs.mkdirSync(path.join(d, 'hooks')); fs.writeFileSync(path.join(d, 'hooks', 'x.sh'), 'echo'); }, /hooks\/ directory/],
     ['hooks.json', (d) => fs.writeFileSync(path.join(d, 'hooks.json'), '{}'), /hooks\.json/],

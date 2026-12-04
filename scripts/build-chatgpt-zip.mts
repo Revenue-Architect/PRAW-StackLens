@@ -60,7 +60,9 @@ if (plugin) {
   if (/\.app\.json|"apps"\s*:/.test(text)) errors.push('plugin.json must not reference apps or .app.json.');
   const logo = oa.interface?.logo;
   if (typeof logo === 'string' && !get(logo.replace(/^\.\//, ''))) errors.push(`interface.logo ${logo} is not in the archive.`);
-  for (const m of text.matchAll(/https:\/\/[^"\s]*yourdomain\.com[^"\s]*/g)) (release ? errors : warnings).push(`Placeholder URL in plugin.json: ${m[0]}`);
+  for (const match of text.matchAll(/https?:\/\/[^"\s]+/g)) {
+    if (isPlaceholderUrl(match[0])) (release ? errors : warnings).push(`Placeholder URL in plugin.json: ${match[0]}`);
+  }
 }
 if (mcp) {
   const servers = Object.entries<any>(mcp.mcpServers ?? {});
@@ -69,7 +71,7 @@ if (mcp) {
     if (s.type !== 'streamable-http') errors.push(`Server ${name} must be "streamable-http".`);
     if (typeof args['mcp-url'] === 'string') s.url = args['mcp-url'];
     if (!/^https:\/\/[^\s]+$/.test(s.url ?? '')) errors.push(`Server ${name} url must be HTTPS.`);
-    else if (/yourdomain\.com/.test(s.url)) (release ? errors : warnings).push(`Server ${name} url is still a placeholder (${s.url}). Pass --mcp-url=.`);
+    else if (isPlaceholderUrl(s.url)) (release ? errors : warnings).push(`Server ${name} url is still a placeholder (${s.url}). Pass --mcp-url=.`);
     if (s.headers !== undefined) errors.push(`Server ${name} must not declare headers.`);
     if (s.extensions?.['com.openai']?.auth?.client?.clientSecret) errors.push(`Server ${name} must not contain a client secret.`);
   }
@@ -102,6 +104,14 @@ console.log(`Built ${path.relative(root, out)}: ${back.length} files, ${(zip.len
 
 function parse(f: Entry) {
   try { return JSON.parse(f.data.toString('utf8')); } catch (e) { errors.push(`${f.name} is not valid JSON: ${(e as Error).message}`); return null; }
+}
+function isPlaceholderUrl(raw: string): boolean {
+  try {
+    const hostname = new URL(raw).hostname.replace(/\.$/, '');
+    return /(^|\.)(yourdomain\.com|example\.(com|net|org)|localhost)$/.test(hostname) || /\.(example|invalid|test)$/.test(hostname);
+  } catch {
+    return false;
+  }
 }
 function fail(list: string[]): never {
   console.error(`ChatGPT plugin build FAILED (${list.length}):`);

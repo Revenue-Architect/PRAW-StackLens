@@ -32,6 +32,7 @@ describe('POST /mcp (stateless 2026-07-28)', () => {
       const c = (contracts.tools as any[]).find((x) => x.name === t.name);
       expect(t.annotations).toMatchObject(c.annotations);
       expect(t.description).toBe(c.description);
+      expect(t._meta?.securitySchemes).toEqual([{ type: 'oauth2', scopes: ['stacklens.audit'] }]);
       expect(t.inputSchema).toMatchObject({ type: 'object', ...(c.inputSchema.required ? { required: c.inputSchema.required } : {}) });
       if (c._meta) expect(t._meta).toMatchObject(c._meta);
       if (c._meta?.ui) expect((t._meta as any)['ui/resourceUri']).toBe(PANEL_URI);

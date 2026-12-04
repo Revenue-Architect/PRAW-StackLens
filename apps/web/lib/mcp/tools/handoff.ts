@@ -25,7 +25,7 @@ export function registerM5Tools(server: McpServer, sub: string | undefined) {
     const c = toolContract(name);
     server.registerTool(name, {
       description: c.description, inputSchema: fromJsonSchema(c.inputSchema as any), outputSchema: fromJsonSchema(c.outputSchema as any),
-      annotations: c.annotations, ...(c._meta ? { _meta: toolMeta(c) } : {}),
+      annotations: c.annotations, _meta: toolMeta(c),
     }, (async (args: unknown) => {
       if (!sub) return { isError: true, content: [{ type: 'text', text: 'Sign in to StackLens first.' }] };
       try {
