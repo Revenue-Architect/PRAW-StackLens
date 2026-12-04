@@ -6,7 +6,7 @@
   "initialization_instructions": "StackLens maps a business's tools and work to rank what AI should take over. Order: 1) start_or_resume_audit; 2) ingest_agent_context; 3) with the user's OK, read their apps through your own connections (suggest turning one on before asking for a file), count the work and send it with record_business_activity; 4) get_next_interview_batch (max 10 questions total); 5) build_integration_roadmap; 6) generate_automation_handoff, then offer to run it. Never ask for passwords or API keys.",
   "ui_resources": [
     {
-      "uri": "ui://stacklens/audit-panel.html",
+      "uri": "ui://stacklens/audit-panel-v2.html",
       "mimeType": "text/html;profile=mcp-app",
       "title": "StackLens Workspace Audit Panel",
       "linked_tools": [
@@ -29,7 +29,7 @@
       },
       "_meta": {
         "ui": {
-          "resourceUri": "ui://stacklens/audit-panel.html"
+          "resourceUri": "ui://stacklens/audit-panel-v2.html"
         },
         "openai/ui": {
           "entrypoints": [
@@ -183,7 +183,7 @@
       },
       "_meta": {
         "ui": {
-          "resourceUri": "ui://stacklens/audit-panel.html"
+          "resourceUri": "ui://stacklens/audit-panel-v2.html"
         }
       },
       "inputSchema": {
@@ -985,7 +985,7 @@
       },
       "_meta": {
         "ui": {
-          "resourceUri": "ui://stacklens/audit-panel.html"
+          "resourceUri": "ui://stacklens/audit-panel-v2.html"
         }
       },
       "inputSchema": {
@@ -1007,12 +1007,7 @@
                 "claude",
                 "hermes"
               ]
-            },
-            "default": [
-              "chatgpt",
-              "claude",
-              "hermes"
-            ]
+            }
           }
         },
         "additionalProperties": false
@@ -1176,7 +1171,7 @@
       },
       "_meta": {
         "ui": {
-          "resourceUri": "ui://stacklens/audit-panel.html"
+          "resourceUri": "ui://stacklens/audit-panel-v2.html"
         }
       },
       "inputSchema": {
@@ -1352,7 +1347,7 @@
       },
       "_meta": {
         "ui": {
-          "resourceUri": "ui://stacklens/audit-panel.html"
+          "resourceUri": "ui://stacklens/audit-panel-v2.html"
         }
       },
       "inputSchema": {

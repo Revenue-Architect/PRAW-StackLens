@@ -1,4 +1,4 @@
-// open_audit_panel and the ui://stacklens/audit-panel.html MCP Apps resource.
+// open_audit_panel and the ui://stacklens/audit-panel-v2.html MCP Apps resource.
 import { fromJsonSchema, type McpServer } from '@modelcontextprotocol/server';
 import { RESOURCE_MIME_TYPE, registerAppResource } from '@modelcontextprotocol/ext-apps/server';
 import { toolContract, toolMeta } from '../contracts';
@@ -7,7 +7,8 @@ import { panelState, panelText } from '../../audit/panel';
 import { AUDIT_PANEL_HTML } from '../../ui/audit-panel-html';
 import { env } from '../../env';
 
-export const PANEL_URI = 'ui://stacklens/audit-panel.html';
+// ChatGPT caches the panel by this address. Raise the number here and in docs/MCP-TOOL-CONTRACTS.json when the panel changes.
+export const PANEL_URI = 'ui://stacklens/audit-panel-v2.html';
 export const M6_TOOLS = ['open_audit_panel'] as const;
 
 export function registerPanel(server: McpServer, sub: string | undefined) {

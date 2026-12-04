@@ -45,7 +45,7 @@ stacklens-auditor/
 │       │   │   └── uploads/
 │       │   │       └── chatgpt-export/route.ts
 │       │   └── ui/
-│       │       └── audit-panel/page.tsx    # Bundled as ui://stacklens/audit-panel.html
+│       │       └── audit-panel/page.tsx    # Bundled as ui://stacklens/audit-panel-v2.html
 │       ├── lib/
 │       │   ├── mcp/
 │       │   │   ├── server.ts               # McpServer setup, instructions, tool/resource registration
@@ -159,11 +159,11 @@ Checked against vendor developer docs before app registration. Changes from the 
 
 ### Server Instructions (<= 512 chars, served via `server/discover`)
 ```text
-StackLens maps a business's tools and work to rank what AI should take over. Order: 1) start_or_resume_audit; 2) ingest_agent_context; 3) with the user's OK, count work in their connected apps or files and send it with record_business_activity; offer start_connector_scan only for available_providers; 4) get_next_interview_batch (max 10 questions total); 5) build_integration_roadmap; 6) generate_automation_handoff, then offer to run it. Never ask for passwords or API keys.
+StackLens maps a business's tools and work to rank what AI should take over. Order: 1) start_or_resume_audit; 2) ingest_agent_context; 3) with the user's OK, read their apps through your own connections (suggest turning one on before asking for a file), count the work and send it with record_business_activity; 4) get_next_interview_batch (max 10 questions total); 5) build_integration_roadmap; 6) generate_automation_handoff, then offer to run it. Never ask for passwords or API keys.
 ```
 
 ### Tool Summary (Full JSON Schemas in `docs/MCP-TOOL-CONTRACTS.json`)
-1. `open_audit_panel` — Read-only panel entrypoint accepting `{}`. Binds `ui://stacklens/audit-panel.html` and declares `_meta["openai/ui"].entrypoints: [{"type": "thread"}]`. With no audit yet, returns `status: "no_audit"` and the panel shows one Start audit action.
+1. `open_audit_panel` — Read-only panel entrypoint accepting `{}`. Binds `ui://stacklens/audit-panel-v2.html` and declares `_meta["openai/ui"].entrypoints: [{"type": "thread"}]`. With no audit yet, returns `status: "no_audit"` and the panel shows one Start audit action.
 2. `start_or_resume_audit` — Initializes or resumes an `audit_run` for `owner_sub` and returns current confidence scores and remaining question budget.
 3. `ingest_agent_context` — Records existing host memory, tools, recurring prompts, connected apps, and constraints.
 4. `start_connector_scan` — Async MCP Task scanning selected cloud providers; when a grant is missing it returns `input_required` with a `connect_url` per provider and resumes after the OAuth callback.
@@ -211,7 +211,7 @@ Where:
 
 ---
 
-## 7. MCP Apps Conversation Panel UI (`ui://stacklens/audit-panel.html`)
+## 7. MCP Apps Conversation Panel UI (`ui://stacklens/audit-panel-v2.html`)
 
 - Registered as an MCP Apps UI resource (confirm MIME type and helper names in the SDK release used).
 - Linked to `open_audit_panel`, `start_or_resume_audit`, and `build_integration_roadmap` via `_meta.ui.resourceUri`; `open_audit_panel` also carries `_meta["openai/ui"].entrypoints: [{"type": "thread"}]` so it opens as a ChatGPT conversation panel.

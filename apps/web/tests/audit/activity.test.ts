@@ -92,6 +92,8 @@ describe('agent-supplied business activity', () => {
 
   it('suggests connecting the assistant itself first, however the user names the inbox or spreadsheet', async () => {
     const { c, run } = await audit();
+    const sheet = await audit();
+    expect((await call(sheet.c, 'ingest_agent_context', { audit_run_id: sheet.run, role_summary: 'Owner', known_tools: ['Excel sheet of customer emails'] })).structuredContent.connect_first).toHaveLength(1);
     const facts = await call(c, 'ingest_agent_context', { audit_run_id: run, role_summary: 'Owner', known_tools: ['Sage 50', 'Shared Outlook inbox', 'Paper job book'] });
     expect(facts.structuredContent.connect_first).toEqual(['Microsoft 365 (Outlook, Teams, SharePoint)']);
     expect(facts.content[0].text).toContain('You have your own connection for Microsoft 365');
@@ -105,6 +107,11 @@ describe('agent-supplied business activity', () => {
     const again = (await call(c, 'build_integration_roadmap', { audit_run_id: run })).structuredContent;
     expect([...again.ready_today, ...again.orchestrated, ...again.custom_or_local_agent].map((i: any) => i.host)).toEqual(['chatgpt', 'chatgpt']);
     expect(again.ready_today.map((i: any) => i.title)).not.toContain('Update deals after calls');
+    // Unless the interview says the team will work in that other assistant.
+    await db().update(schema.auditRuns).set({ deploymentPrefsJson: { host_agent: 'chatgpt', surface: 'claude' } }).where(eq(schema.auditRuns.id, run));
+    const moved = (await call(c, 'build_integration_roadmap', { audit_run_id: run })).structuredContent;
+    expect([...moved.ready_today, ...moved.orchestrated, ...moved.custom_or_local_agent].map((i: any) => i.host)).toEqual(['claude', 'claude']);
+    await db().update(schema.auditRuns).set({ deploymentPrefsJson: { host_agent: 'chatgpt' } }).where(eq(schema.auditRuns.id, run));
     // Once the assistant has read the app itself there is nothing left to suggest.
     const read = await send('connected_app');
     expect(read.structuredContent.connect_first).toEqual([]);

@@ -21,8 +21,9 @@ export async function buildRoadmap(ctx: MemberContext, input: { audit_run_id: st
     const autos = await tx.select().from(schema.automationInventory).where(eq(schema.automationInventory.auditRunId, run.id));
     const rate = ws.defaultHourlyRate !== null ? Number(ws.defaultHourlyRate) : null;
     const deploy = run.deploymentPrefsJson as { first_domino_key?: string; surface?: string; host_agent?: Host };
-    // Connections only another assistant has are no use to this user.
-    const hosts = input.target_hosts?.length ? input.target_hosts : [deploy.host_agent ?? 'chatgpt'];
+    // Connections only another assistant has are no use to this user. The interview can name a different one to work in.
+    const named = deploy.surface && deploy.surface !== 'inside_existing_tools' ? deploy.surface as Host : undefined;
+    const hosts = input.target_hosts?.length ? input.target_hosts : [named ?? deploy.host_agent ?? 'chatgpt'];
     // A locked delivery surface narrows the hosts we route through.
     const routeHosts = deploy.surface && hosts.includes(deploy.surface as Host) ? [deploy.surface as Host] : hosts;
 

@@ -100,7 +100,7 @@ Paste one milestone at a time into Codex after placing this starter pack in your
 
 ---
 
-## Milestone 6: MCP Apps Conversation Panel UI (`ui://stacklens/audit-panel.html`)
+## Milestone 6: MCP Apps Conversation Panel UI (`ui://stacklens/audit-panel-v2.html`)
 
 **Prompt for Codex:**
 > Implement `open_audit_panel` and the interactive Conversation Panel UI at `apps/web/app/ui/audit-panel/page.tsx` as an MCP Apps UI resource (use the helpers in the pinned SDK release), and declare `_meta["openai/ui"].entrypoints: [{"type": "thread"}]` on `open_audit_panel`.

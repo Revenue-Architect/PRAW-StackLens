@@ -62,7 +62,7 @@ export function Panel({ app, initial }: { app: App; initial: PanelState | null }
   const sync = useRef(() => {});
   sync.current = () => { if (!busy) void refresh().catch(() => undefined); };
   useEffect(() => {
-    const timers = [4_000, 10_000, 20_000, 40_000].map((ms) => setTimeout(() => sync.current(), ms));
+    const timers = [4_000, 10_000, 20_000, 40_000, 80_000, 160_000].map((ms) => setTimeout(() => sync.current(), ms));
     return () => timers.forEach(clearTimeout);
   }, []);
   const back = () => sync.current();
@@ -74,7 +74,7 @@ export function Panel({ app, initial }: { app: App; initial: PanelState | null }
 
   if (state.status === 'no_audit') {
     return (
-      <div className="shell center">
+      <div className="shell center" onPointerEnter={back}>
         <span className="mark hero-mark">StackLens</span>
         <button className="primary hero" disabled={!!busy} onClick={() => run('Starting', async () => {
           await call(app, 'start_or_resume_audit', { host_agent: 'chatgpt' });
