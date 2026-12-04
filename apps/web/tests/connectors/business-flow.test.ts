@@ -15,7 +15,7 @@ import { automationFixture, docusignFixture, googleAdminFixture, hubspotFixture,
 
 const ACCT = '0b1d2c3e-4f50-6172-8394-a5b6c7d8e9f0';
 const tokens = fakeProvider([
-  [/api\.hubapi\.com\/oauth\/v1\/token/, () => ({ access_token: 'h', refresh_token: 'hr', expires_in: 1800 })],
+  [/api\.hubapi\.com\/oauth\/2026-03\/token/, () => ({ access_token: 'h', refresh_token: 'hr', expires_in: 1800 })],
   [/acme\.zendesk\.com\/oauth\/tokens/, () => ({ access_token: 'z', scope: 'read' })],
   [/account\.docusign\.com\/oauth\/token/, () => ({ access_token: 'd', refresh_token: 'dr', expires_in: 28800 })],
   [/account\.docusign\.com\/oauth\/userinfo/, () => ({ accounts: [{ account_id: ACCT, is_default: true, base_uri: 'https://na4.docusign.net' }] })],
@@ -64,7 +64,9 @@ describe('business-wide discovery', () => {
     expect(pend.google_workspace.level).toBe('admin');
     expect(first.content[0].text).toContain('Google Workspace (organization admin)');
 
-    expect((await oauthConnect(owner.sub, pend.hubspot.connect_url, 'hubspot')).searchParams.get('scope')).toContain('crm.objects.deals.read');
+    const hubAuth = (await oauthConnect(owner.sub, pend.hubspot.connect_url, 'hubspot')).searchParams;
+    expect(hubAuth.get('scope')).toBe('oauth crm.objects.deals.read crm.schemas.deals.read');
+    expect(hubAuth.get('optional_scope')).toBe('workflows.all.read');
     expect((await oauthConnect(owner.sub, pend.zendesk.connect_url, 'zendesk')).host).toBe('acme.zendesk.com');
     await oauthConnect(owner.sub, pend.docusign.connect_url, 'docusign');
     expect((await oauthConnect(owner.sub, pend.google_workspace.connect_url, 'google_workspace')).searchParams.get('scope')).toContain('admin.directory.user.security');

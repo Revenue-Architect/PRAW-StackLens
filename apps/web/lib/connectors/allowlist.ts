@@ -1,5 +1,5 @@
 // Read-only guard for every business-source API call. Providers whose OAuth scopes are not read-only
-// (QuickBooks, Salesforce, DocuSign, HubSpot `automation`) depend on it; the rest get it as defence in depth.
+// (QuickBooks, Salesforce, DocuSign) depend on it; the rest get it as defence in depth.
 import { providerJson } from './http';
 
 export class AllowlistViolation extends Error {}

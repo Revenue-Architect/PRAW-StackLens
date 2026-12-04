@@ -1,0 +1,23 @@
+{
+  "uid": "stacklens",
+  "type": "app",
+  "config": {
+    "description": "StackLens reads deal pipelines, deal stage history and the workflow list to find where work stalls and what can be automated. It never changes HubSpot data.",
+    "name": "StackLens",
+    "logo": "/app/app-logo.png",
+    "distribution": "marketplace",
+    "isUserLevel": false,
+    "auth": {
+      "type": "oauth",
+      "redirectUrls": ["https://stacklens.agenticworks.ca/api/oauth/connectors/hubspot/callback"],
+      "requiredScopes": ["oauth", "crm.objects.deals.read", "crm.schemas.deals.read"],
+      "optionalScopes": ["workflows.all.read"],
+      "conditionallyRequiredScopes": []
+    },
+    "support": {
+      "supportEmail": "support@agenticworks.ca",
+      "documentationUrl": "https://stacklens.agenticworks.ca/support",
+      "supportUrl": "https://stacklens.agenticworks.ca/support"
+    }
+  }
+}

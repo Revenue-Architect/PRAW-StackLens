@@ -68,10 +68,11 @@ export function providerConfig(id: ProviderId): ProviderConfig {
         scopes: ['offline_access', 'accounting.invoices.read', 'accounting.contacts.read'],
         credentials: () => ({ clientId: e.XERO_CLIENT_ID, clientSecret: e.XERO_CLIENT_SECRET }) };
     case 'hubspot':
-      // `automation` (needed to list workflows) is not read-only, so every HubSpot call passes the GET allowlist.
-      return { ...base, id, name: 'HubSpot', group: 'crm', reach: 'business', readOnlyEnforcedBy: 'app_allowlist',
-        authorizeUrl: fixed('https://app.hubspot.com/oauth/authorize'), tokenUrl: fixed('https://api.hubapi.com/oauth/v1/token'),
-        scopes: ['oauth', 'crm.objects.deals.read', 'crm.schemas.deals.read', 'automation'],
+      // Workflows exist only on Professional and Enterprise. HubSpot refuses the whole install when a required scope is
+      // missing from the plan, so that scope is optional and HubSpot drops it where it does not apply.
+      return { ...base, id, name: 'HubSpot', group: 'crm', reach: 'business',
+        authorizeUrl: fixed('https://app.hubspot.com/oauth/authorize'), tokenUrl: fixed('https://api.hubapi.com/oauth/2026-03/token'),
+        scopes: ['oauth', 'crm.objects.deals.read', 'crm.schemas.deals.read'], extraAuthParams: { optional_scope: 'workflows.all.read' },
         credentials: () => ({ clientId: e.HUBSPOT_CLIENT_ID, clientSecret: e.HUBSPOT_CLIENT_SECRET }) };
     case 'salesforce':
       return { ...base, id, name: 'Salesforce', group: 'crm', reach: 'business', readOnlyEnforcedBy: 'app_allowlist',

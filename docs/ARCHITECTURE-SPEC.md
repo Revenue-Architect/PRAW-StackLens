@@ -121,7 +121,7 @@ OAuth scope names for the CRM, helpdesk, e-signature and automation providers ab
 The [release QA scope table](RELEASE-QA.md#vendor-scopes) records the current registrations and links to each vendor’s documentation.
 Checked against vendor developer docs before app registration. Changes from the table above:
 - **Xero:** apps created on or after 2026-03-02 must use granular scopes. Read bills with `accounting.invoices.read` (replaces `accounting.transactions.read`); `accounting.contacts.read` is unchanged.
-- **HubSpot:** listing workflows needs `automation`, which is not read-only, and the deals pipeline endpoint has no separate read scope. HubSpot grants are therefore `read_only_enforced_by = 'app_allowlist'` (GET plus the search and batch-read POSTs only).
+- **HubSpot:** every scope is read-only. `workflows.all.read` is an optional scope because workflows need a Professional or Enterprise plan, and HubSpot refuses the install when a required scope is missing from the plan. Calls still pass the allowlist (GET plus the search and batch-read POSTs only).
 - **Pipedrive:** `deals:read` does not cover `/deals/{id}/flow` or `/changelog`; stage history needs `recents:read` as well. Scopes are set on the app registration, not the authorize URL.
 - **Zapier:** use `zap:account:all` (all Zaps the user can see, with steps). Zapier documents a `zap:runs` scope but no run-history endpoint, so run and failure counts come from the task-history CSV upload.
 - **Make:** API token with `scenarios:read` (lists scenarios and `GET /scenarios/{id}/logs`); base URL is zone-specific (`https://{zone}.make.com/api/v2`).
