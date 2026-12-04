@@ -97,8 +97,9 @@ const withEnum = (schema: Record<string, unknown>, path: string[], values: strin
 export const BANK: QuestionDef[] = [
   {
     key: 'confirm_stack', dimension: 'software',
-    available: (v) => v.tools.length > 0,
-    text: (v) => `I found these tools: ${list(v.tools.map((t) => t.name))}. Which does the business use today, which were dropped, and what's missing?`,
+    // Only tools nobody has confirmed or dropped yet are worth a question; the enum stays full so panel edits validate.
+    available: (v) => v.tools.some((t) => t.verification === 'unverified'),
+    text: (v) => `I found these tools: ${list(v.tools.filter((t) => t.verification === 'unverified').map((t) => t.name))}. Which does the business use today, which were dropped, and what's missing?`,
     schema: (v) => withEnum(withEnum(json(ANSWERS.confirm_stack), ['properties', 'in_use', 'items'], toolEnum(v), v.tools.map((t) => t.name)),
       ['properties', 'abandoned', 'items'], toolEnum(v), v.tools.map((t) => t.name)),
   },

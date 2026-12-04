@@ -38,7 +38,12 @@ pnpm test                                       # needs Postgres; set TEST_DATAB
 pnpm build && pnpm start                        # MCP endpoint: http://localhost:3000/mcp
 pnpm smoke                                      # live OAuth + full text-only audit against the running server
 pnpm --filter web build:panel                   # after editing apps/web/ui/audit-panel (pnpm build runs it too)
+pnpm build:chatgpt-plugin -- --release --mcp-url=https://api.example.com/mcp   # dist/stacklens-chatgpt-plugin.zip
 ```
+
+`build:chatgpt-plugin` runs the starter-pack validator, refuses anything public directory review rejects (hooks,
+app definitions, headers or secrets in `mcp.json`, more than one server, non-HTTPS), and writes a reproducible ZIP with
+`plugin.json` at the root. Without `--release`, placeholder URLs are warnings so local builds work.
 
 The Conversation Panel (`ui://stacklens/audit-panel.html`) is bundled from `apps/web/ui/audit-panel` into one
 self-contained HTML string. Preview it at `/ui/audit-panel`; `tests/ui/panel.test.ts` drives it inside an MCP Apps
@@ -48,4 +53,4 @@ Built so far: OAuth 2.1 authorization server (CIMD first, DCR fallback, PKCE S25
 stateless MCP `2026-07-28` endpoint with the tasks extension, workspace members and invites (`/join`), the 10-question
 interview and roadmap (M2), connector scans and ChatGPT export upload (M3), business-wide admin scans, process maps and
 automation inventory (M4), the cost-of-process model and automation handoffs with shadow tests (M5), and the MCP Apps
-Conversation Panel (M6). Milestone 7 (plugin ZIP builder) is next.
+Conversation Panel (M6), and the ChatGPT plugin ZIP builder (M7).

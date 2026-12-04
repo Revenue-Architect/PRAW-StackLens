@@ -124,7 +124,7 @@ Paste one milestone at a time into Codex after placing this starter pack in your
 ## Milestone 7: ChatGPT Plugin ZIP Builder & Directory Submission Validation
 
 **Prompt for Codex:**
-> Implement `scripts/build-chatgpt-zip.ts` to validate and bundle `plugin-chatgpt/` into `dist/stacklens-chatgpt-plugin.zip`:
+> Implement `scripts/build-chatgpt-zip.mts` to validate and bundle `plugin-chatgpt/` into `dist/stacklens-chatgpt-plugin.zip`:
 > 1. Run `node scripts/validate-starter-pack.mjs` (manifest fields, interface limits, 5+3 test cases, `./` path refs, square logo, contract/schema alignment) and fail the build on any error.
 > 2. Assert that NO `hooks/` directory or `hooks.json` exists in the archive (rejected by public OpenAI directory review).
 > 3. Assert that `mcp.json` declares exactly one `streamable-http` HTTPS server with no `headers` and no secrets, and that no `apps` / `.app.json` reference exists.

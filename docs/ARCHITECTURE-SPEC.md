@@ -90,7 +90,7 @@ stacklens-auditor/
 │               └── roadmap-output-template.md
 └── scripts/
     ├── validate-starter-pack.mjs
-    └── build-chatgpt-zip.ts
+    └── build-chatgpt-zip.mts
 ```
 
 ---
