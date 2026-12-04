@@ -19,12 +19,13 @@ export async function saveGrant(a: { workspaceId: string; memberId: string; prov
   const refresh = a.tokens.refresh_token ? encryptSecret(a.tokens.refresh_token, aad(a.workspaceId, a.provider, a.memberId, 'refresh')) : null;
   const values = {
     workspaceId: a.workspaceId, provider: a.provider, grantedByMemberId: a.memberId, scanLevel: a.level, authMethod: cfg.auth,
-    scopes: a.scopes, readOnlyEnforcedBy: cfg.readOnlyEnforcedBy, accessTokenEnc: access, refreshTokenEnc: refresh,
+    scopes: a.scopes, readOnlyEnforcedBy: a.provider === 'google_workspace' && a.level === 'admin' ? 'app_allowlist' as const : cfg.readOnlyEnforcedBy,
+    accessTokenEnc: access, refreshTokenEnc: refresh,
     expiresAt: a.tokens.expires_in ? new Date(Date.now() + a.tokens.expires_in * 1000) : null, updatedAt: new Date(),
   };
   await db().insert(schema.connectorGrants).values(values).onConflictDoUpdate({
     target: [schema.connectorGrants.workspaceId, schema.connectorGrants.provider, schema.connectorGrants.grantedByMemberId, schema.connectorGrants.scanLevel],
-    set: { ...values, refreshTokenEnc: refresh ?? undefined },
+    set: values,
   });
 }
 

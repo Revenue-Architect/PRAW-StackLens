@@ -27,7 +27,7 @@ export type ProviderConfig = {
   scopes: string[];
   adminScopes?: string[];
   readOnlyEnforcedBy: 'provider_scope' | 'app_allowlist';
-  tokenAuth: 'basic' | 'body';
+  tokenAuth: 'basic' | 'body' | 'json';
   /** Some vendors take scopes from the app registration, not the authorize URL. */
   scopeInUrl?: boolean;
   pkce?: boolean;
@@ -96,7 +96,7 @@ export function providerConfig(id: ProviderId): ProviderConfig {
         scopes: ['read_conversations', 'read_admins'],
         credentials: () => ({ clientId: e.INTERCOM_CLIENT_ID, clientSecret: e.INTERCOM_CLIENT_SECRET }) };
     case 'jira':
-      return { ...base, id, name: 'Jira', group: 'tickets', reach: 'business', pkce: false,
+      return { ...base, id, name: 'Jira', group: 'tickets', reach: 'business', pkce: false, tokenAuth: 'json',
         authorizeUrl: fixed('https://auth.atlassian.com/authorize'), tokenUrl: fixed('https://auth.atlassian.com/oauth/token'),
         scopes: ['read:jira-work', 'offline_access'], extraAuthParams: { audience: 'api.atlassian.com', prompt: 'consent' },
         credentials: () => ({ clientId: e.ATLASSIAN_CLIENT_ID, clientSecret: e.ATLASSIAN_CLIENT_SECRET }) };
@@ -140,9 +140,13 @@ export const supportsAdmin = (id: ProviderId) => !!providerConfig(id).adminScope
 /** Token-endpoint request honouring the provider's client authentication method. */
 export function tokenRequest(cfg: ProviderConfig, params: Record<string, string>): RequestInit {
   const { clientId = '', clientSecret = '' } = cfg.credentials();
+  if (cfg.tokenAuth === 'json') {
+    return { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ ...params, client_id: clientId, client_secret: clientSecret }) };
+  }
   const headers: Record<string, string> = { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' };
   const body = new URLSearchParams(params);
   if (cfg.tokenAuth === 'basic') headers.authorization = `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`;
   else { body.set('client_id', clientId); body.set('client_secret', clientSecret); }
-  return { method: 'POST', headers, body };
+  return { method: 'POST', redirect: 'error', headers, body };
 }

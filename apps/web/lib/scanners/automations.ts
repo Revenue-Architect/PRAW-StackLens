@@ -44,7 +44,6 @@ export const MAKE_ZONES = ['eu1.make.com', 'eu2.make.com', 'us1.make.com', 'us2.
 export function makeClient(token: string, zone: string) {
   if (!MAKE_ZONES.includes(zone)) throw new Error('unknown Make zone');
   return new ReadOnlyClient('make', `https://${zone}/api/v2`, { authorization: `Token ${token}` }, [
-    { method: 'GET', path: /^\/users\/me$/ },
     { method: 'GET', path: /^\/organizations$/ },
     { method: 'GET', path: /^\/teams$/ },
     { method: 'GET', path: /^\/scenarios$/ },

@@ -5,6 +5,8 @@ import { db, schema } from '../../lib/db/client';
 import { createSession } from '../../lib/auth/session';
 import { setProviderFetch } from '../../lib/connectors/http';
 import { handleConnectCallback, handleConnectStart } from '../../lib/connectors/oauth-flow';
+import { accessFor, findGrant, saveGrant } from '../../lib/connectors/grants';
+import { resolveMember } from '../../lib/audit/members';
 import { runInline, setJobRunner } from '../../lib/jobs/queue';
 import { call, mcpClient, newUser, rawRpc } from '../helpers';
 import { fakeProvider } from '../scanners/fixtures';
@@ -75,6 +77,28 @@ beforeEach(() => setJobRunner(runInline));
 afterEach(() => { setProviderFetch(null); setJobRunner(null); });
 
 describe('start_connector_scan', () => {
+  it('does not carry the old account refresh token into a replacement connection', async () => {
+    const user = await newUser('reconnect');
+    const { ctx } = await resolveMember(user.sub);
+    const key = { workspaceId: ctx.workspaceId, memberId: ctx.memberId, provider: 'google_workspace', level: 'personal' } as const;
+    await saveGrant({ ...key, scopes: [], tokens: { access_token: 'old', refresh_token: 'old-refresh' } });
+    await saveGrant({ ...key, scopes: [], tokens: { access_token: 'new', expires_in: 1 } });
+    const grant = await findGrant(key.workspaceId, key.memberId, key.provider, key.level);
+    expect(grant?.refreshTokenEnc).toBeNull();
+    await expect(accessFor(grant!)).rejects.toThrow('reconnect needed');
+  });
+
+  it('marks Google organization token inventory as app-enforced read-only', async () => {
+    const user = await newUser('google-admin-scope');
+    const { ctx } = await resolveMember(user.sub);
+    const scopes = ['https://www.googleapis.com/auth/admin.directory.user.security'];
+    await saveGrant({ workspaceId: ctx.workspaceId, memberId: ctx.memberId, provider: 'google_workspace', level: 'admin',
+      scopes, tokens: { access_token: 'fixture' } });
+    expect(await findGrant(ctx.workspaceId, ctx.memberId, 'google_workspace', 'admin')).toMatchObject({
+      readOnlyEnforcedBy: 'app_allowlist', scopes,
+    });
+  });
+
   it('checks the connector callback session and current role before exchanging a code', async () => {
     const owner = await newUser('callback-owner');
     const other = await newUser('callback-other');

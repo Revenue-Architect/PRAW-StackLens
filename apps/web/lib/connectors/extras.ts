@@ -2,6 +2,7 @@
 import { providerJson } from './http';
 import type { ProviderId } from './registry';
 import { env } from '../env';
+import { makeClient, n8nClient } from '../scanners/automations';
 
 export class ConnectSetupError extends Error {}
 
@@ -50,6 +51,6 @@ export async function oauthExtras(p: ProviderId, token: Record<string, any>, que
 
 /** API-token providers: one cheap read proves the token works before it is stored. */
 export async function verifyApiKey(p: ProviderId, key: string, extras: Record<string, string>) {
-  if (p === 'make') await providerJson('make', `https://${extras.zone}/api/v2/users/me`, { headers: { authorization: `Token ${key}`, accept: 'application/json' }, redirect: 'error' });
-  if (p === 'n8n') await providerJson('n8n', `${extras.base_url}/api/v1/workflows?limit=1`, { headers: { 'x-n8n-api-key': key, accept: 'application/json' }, redirect: 'error' });
+  if (p === 'make') await makeClient(key, extras.zone).get('/organizations', { 'pg[limit]': 1 });
+  if (p === 'n8n') await n8nClient(key, extras.base_url).get('/workflows', { limit: 1 });
 }

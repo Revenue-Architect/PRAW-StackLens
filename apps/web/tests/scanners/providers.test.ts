@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setProviderFetch } from '../../lib/connectors/http';
+import { providerConfig, tokenRequest } from '../../lib/connectors/registry';
+import { verifyApiKey } from '../../lib/connectors/extras';
 import { scanGoogleWorkspace } from '../../lib/scanners/google-workspace';
 import { scanMicrosoft365 } from '../../lib/scanners/microsoft-365';
 import { fakeProvider } from './fixtures';
@@ -7,6 +9,29 @@ import { fakeProvider } from './fixtures';
 const now = new Date('2026-12-01T12:00:00Z');
 const ms = (daysAgo: number) => String(now.getTime() - daysAgo * 86400000);
 afterEach(() => setProviderFetch(null));
+
+it('uses Atlassian JSON token requests and prevents token request redirects', () => {
+  const request = tokenRequest(providerConfig('jira'), { grant_type: 'refresh_token', refresh_token: 'fixture' });
+  expect(request).toMatchObject({ method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' } });
+  expect(JSON.parse(String(request.body))).toMatchObject({ grant_type: 'refresh_token', refresh_token: 'fixture', client_id: '', client_secret: '' });
+  expect(tokenRequest(providerConfig('google_workspace'), {}).redirect).toBe('error');
+});
+
+it('verifies a Make key using its declared organization read scope', async () => {
+  const fake = fakeProvider([[/^https:\/\/eu1\.make\.com\/api\/v2\/organizations\?/, () => ({ organizations: [] })]]);
+  setProviderFetch(fake.fetch);
+  await verifyApiKey('make', 'fixture', { zone: 'eu1.make.com' });
+  expect(fake.calls).toHaveLength(1);
+});
+
+it('never forwards a Graph bearer to a provider pagination URL outside the expected Graph resource', async () => {
+  const fake = fakeProvider([[/^https:\/\/graph\.microsoft\.com\/v1\.0\/me\/messages\?/, () => ({
+    value: [], '@odata.nextLink': 'https://unexpected.example/next-page',
+  })]]);
+  setProviderFetch(fake.fetch);
+  await expect(scanMicrosoft365('fixture', { lookbackDays: 30 })).rejects.toThrow('unexpected pagination URL');
+  expect(fake.calls).toHaveLength(1);
+});
 
 export function googleFixture() {
   const msgs: Record<string, { internalDate: string; from: string; subject: string }> = {
