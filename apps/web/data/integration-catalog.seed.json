@@ -145,7 +145,7 @@
       "shopifyemail.com"
     ],
     "category": "ecommerce",
-    "official_mcp_url": "https://dev.shopify.com/mcp",
+    "official_mcp_url": null,
     "chatgpt_connector_available": true,
     "claude_connector_available": true,
     "hermes_skill_or_mcp": "shopify-admin-mcp / composio:shopify",
@@ -180,9 +180,9 @@
       "anydb.com"
     ],
     "category": "database",
-    "official_mcp_url": null,
-    "chatgpt_connector_available": false,
-    "claude_connector_available": false,
+    "official_mcp_url": "https://mcp.anydb.com",
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
     "hermes_skill_or_mcp": "custom:anydb-rest-mcp",
     "managed_aggregator_options": [
       "n8n",
@@ -350,7 +350,7 @@
       "force.com"
     ],
     "category": "crm",
-    "official_mcp_url": null,
+    "official_mcp_url": "https://api.salesforce.com/platform/mcp/v1/platform/headless-360",
     "chatgpt_connector_available": true,
     "claude_connector_available": true,
     "hermes_skill_or_mcp": "composio:salesforce / sf-mcp",
@@ -448,7 +448,7 @@
       "atlassian.net"
     ],
     "category": "pm",
-    "official_mcp_url": "https://mcp.atlassian.com/v1/mcp",
+    "official_mcp_url": "https://mcp.atlassian.com/v2/mcp",
     "chatgpt_connector_available": true,
     "claude_connector_available": true,
     "hermes_skill_or_mcp": "atlassian-mcp / composio:jira",
@@ -608,7 +608,7 @@
       "airtable.com"
     ],
     "category": "database",
-    "official_mcp_url": null,
+    "official_mcp_url": "https://mcp.airtable.com/mcp",
     "chatgpt_connector_available": true,
     "claude_connector_available": true,
     "hermes_skill_or_mcp": "airtable-mcp / composio:airtable",
@@ -832,7 +832,7 @@
       "mailchimp.com"
     ],
     "category": "marketing",
-    "official_mcp_url": null,
+    "official_mcp_url": "https://mailchimp.com/developer/_mcp/server",
     "chatgpt_connector_available": false,
     "claude_connector_available": false,
     "hermes_skill_or_mcp": "composio:mailchimp",
@@ -863,7 +863,7 @@
       "calendly.com"
     ],
     "category": "productivity",
-    "official_mcp_url": null,
+    "official_mcp_url": "https://mcp.calendly.com/",
     "chatgpt_connector_available": true,
     "claude_connector_available": true,
     "hermes_skill_or_mcp": "composio:calendly",
@@ -895,7 +895,7 @@
       "zoom.com"
     ],
     "category": "comms",
-    "official_mcp_url": null,
+    "official_mcp_url": "https://mcp.zoom.us/mcp/zoom/streamable",
     "chatgpt_connector_available": true,
     "claude_connector_available": true,
     "hermes_skill_or_mcp": "composio:zoom",
@@ -925,7 +925,7 @@
       "loom.com"
     ],
     "category": "comms",
-    "official_mcp_url": null,
+    "official_mcp_url": "https://mcp.atlassian.com/v2/mcp",
     "chatgpt_connector_available": false,
     "claude_connector_available": false,
     "hermes_skill_or_mcp": "custom:loom-transcript-skill",
@@ -952,7 +952,7 @@
       "docusign.net"
     ],
     "category": "esign",
-    "official_mcp_url": null,
+    "official_mcp_url": "https://mcp.docusign.com/mcp",
     "chatgpt_connector_available": true,
     "claude_connector_available": true,
     "hermes_skill_or_mcp": "composio:docusign",
@@ -982,7 +982,7 @@
       "pandadoc.com"
     ],
     "category": "esign",
-    "official_mcp_url": null,
+    "official_mcp_url": "https://mcp.pandadoc.com/v1/mcp",
     "chatgpt_connector_available": false,
     "claude_connector_available": false,
     "hermes_skill_or_mcp": "composio:pandadoc",
@@ -1146,8 +1146,8 @@
     ],
     "category": "field_service",
     "official_mcp_url": null,
-    "chatgpt_connector_available": false,
-    "claude_connector_available": false,
+    "chatgpt_connector_available": true,
+    "claude_connector_available": true,
     "hermes_skill_or_mcp": "custom:jobber-graphql-mcp",
     "managed_aggregator_options": [
       "zapier",

@@ -3,6 +3,20 @@ import { describe, expect, it } from 'vitest';
 import { loadCatalog, pushSchema, seedCatalog } from '../../lib/db/migrate';
 
 describe('db:push and db:seed', () => {
+  it('keeps merchant Shopify separate from the developer MCP and uses current vendor URLs in the roadmap catalog', () => {
+    const catalog = new Map(loadCatalog().map((entry) => [entry.slug, entry]));
+    expect(catalog.get('shopify')).toMatchObject({ official_mcp_url: null, chatgpt_connector_available: true });
+    expect(catalog.get('anydb')).toMatchObject({ official_mcp_url: 'https://mcp.anydb.com', chatgpt_connector_available: true, claude_connector_available: true });
+    for (const [slug, url] of Object.entries({
+      salesforce: 'https://api.salesforce.com/platform/mcp/v1/platform/headless-360',
+      jira: 'https://mcp.atlassian.com/v2/mcp', loom: 'https://mcp.atlassian.com/v2/mcp',
+      airtable: 'https://mcp.airtable.com/mcp', mailchimp: 'https://mailchimp.com/developer/_mcp/server',
+      calendly: 'https://mcp.calendly.com/', zoom: 'https://mcp.zoom.us/mcp/zoom/streamable',
+      docusign: 'https://mcp.docusign.com/mcp', pandadoc: 'https://mcp.pandadoc.com/v1/mcp',
+    })) expect(catalog.get(slug)?.official_mcp_url).toBe(url);
+    expect(catalog.get('jobber')).toMatchObject({ chatgpt_connector_available: true, claude_connector_available: true });
+  });
+
   it('loads all 40 catalog tools and is idempotent', async () => {
     const c = new pg.Client({ connectionString: process.env.DATABASE_URL });
     await c.connect();
