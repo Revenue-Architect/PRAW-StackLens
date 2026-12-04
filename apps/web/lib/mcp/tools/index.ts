@@ -3,7 +3,7 @@ import { fromJsonSchema, type McpServer } from '@modelcontextprotocol/server';
 import { toolContract, toolMeta } from '../contracts';
 import { UserFacingError } from '../../audit/errors';
 import { canAdminister, createInvite, memberCount, requireMember, resolveMember, type MemberContext } from '../../audit/members';
-import { connectedProviders, requireRun, startOrResumeRun } from '../../audit/runs';
+import { requireRun, startOrResumeRun, visibleConnectorGrants } from '../../audit/runs';
 import { ingestAgentContext, type AgentContext } from '../../audit/ingest';
 import { buildRoadmap } from '../../audit/roadmap';
 import { nextBatch, refreshScores, submitAnswers } from '../../interview/service';
@@ -31,7 +31,7 @@ const handlers: Record<(typeof M2_TOOLS)[number], Handler> = {
     await db().update(schema.auditRuns).set({ deploymentPrefsJson: sql`${schema.auditRuns.deploymentPrefsJson} || ${JSON.stringify({ host_agent: a.host_agent })}::jsonb` })
       .where(eq(schema.auditRuns.id, run.id));
     const scores = await refreshScores(db(), { ...run, deploymentPrefsJson: { ...run.deploymentPrefsJson, host_agent: a.host_agent } });
-    const providers = await connectedProviders(ctx.workspaceId);
+    const providers = [...new Set((await visibleConnectorGrants(ctx)).map((g) => g.provider))].sort();
     const members = await memberCount(ctx.workspaceId);
     const data = {
       audit_run_id: run.id, resumed, status: run.status, confidence_scores: scores, questions_asked: run.questionsAsked,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultMinutes, estimate, DEFAULTS_VERSION } from '../../lib/cost/model';
+import { costBasis } from '../../lib/audit/roadmap';
 
 const team = { rate: 80, source: 'workspace' as const };
 const placeholder = { rate: 50, source: 'placeholder' as const };
@@ -23,8 +24,20 @@ describe('cost model', () => {
   });
 
   it('self-reported runs and minutes: 0.5; frequency only with default minutes: 0.3', () => {
-    expect(estimate({ interview: { runs_per_week: 10, minutes_per_run: 15 } }, team)).toMatchObject({ method: 'self_reported', runsPerMonth: 43.3, monthlyHours: 10.83, monthlyCost: 866.4, confidence: 0.5 });
+    expect(estimate({ interview: { runs_per_week: 10, minutes_per_run: 15 } }, team)).toMatchObject({ method: 'self_reported', runsPerMonth: 43.3, monthlyHours: 10.83, monthlyCost: 866, confidence: 0.5 });
     expect(estimate({ frequency: 'weekly', default_key: 'category:accounting' }, team)).toMatchObject({ runsPerMonth: 4.33, minutesPerRun: 10, monthlyHours: 0.72, confidence: 0.3 });
+  });
+
+  it('prices fractional minutes before rounding the hours shown', () => {
+    const e = estimate({ interview: { runs_per_week: 1, minutes_per_run: 1, rework_hours_month: 0.005 } }, team);
+    expect(e).toMatchObject({ monthlyHours: 0.08, monthlyCost: 6.17 });
+  });
+
+  it('shows whether rework hours came from an interview or measured failures with an estimated fix time', () => {
+    const row = { runsPerMonth: '24', minutesPerRun: '10', hourlyRate: '80', minutesSource: 'interview' as const, failureReworkHoursMonth: '1' };
+    const inputsJson = { automation_failures: { failed_runs_30d: 4 }, runs_source: 'measured:automation_handoff', rate_source: 'workspace' };
+    expect(costBasis({ ...row, inputsJson }, 'CAD')).toContain('1 h rework (4 failed runs × 15 min estimated)');
+    expect(costBasis({ ...row, inputsJson: { ...inputsJson, interview: { rework_hours_month: 1 } } }, 'CAD')).toContain('1 h rework (interview)');
   });
 
   it('rework: interview answer, else failed automation runs × 15 min', () => {

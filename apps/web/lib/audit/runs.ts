@@ -2,6 +2,7 @@ import { and, desc, eq, ne } from 'drizzle-orm';
 import { db, schema } from '../db/client';
 import { UserFacingError } from './errors';
 import { canAdminister, type MemberContext } from './members';
+import { isProvider, providerConfig } from '../connectors/registry';
 
 export const QUESTION_BUDGET = 10;
 
@@ -25,9 +26,14 @@ export async function requireRun(ctx: MemberContext, auditRunId: string) {
   return run;
 }
 
-export async function connectedProviders(workspaceId: string): Promise<string[]> {
-  const rows = await db().selectDistinct({ p: schema.connectorGrants.provider }).from(schema.connectorGrants)
-    .where(eq(schema.connectorGrants.workspaceId, workspaceId));
-  return rows.map((r) => r.p).sort();
+export async function visibleConnectorGrants(ctx: MemberContext) {
+  const grants = schema.connectorGrants;
+  const rows = await db().select({ provider: grants.provider, member: grants.grantedByMemberId, level: grants.scanLevel,
+    scanned: grants.lastScannedAt }).from(grants).where(eq(grants.workspaceId, ctx.workspaceId));
+  return rows.filter((g) => {
+    if (!isProvider(g.provider)) return false;
+    if (g.level === 'admin') return canAdminister(ctx.role) && g.member === ctx.memberId;
+    return g.member === ctx.memberId || providerConfig(g.provider).reach === 'business';
+  });
 }
 

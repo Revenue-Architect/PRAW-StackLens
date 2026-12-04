@@ -116,9 +116,14 @@ describe('business-wide discovery', () => {
     // Sam joins: business sources the owner connected need no reconnect; Sam's own inbox does.
     const inv = await call(oc, 'invite_workspace_member', { role: 'member', display_name: 'Sam' });
     const sc = await mcpClient(sam.token);
-    await call(sc, 'start_or_resume_audit', { host_agent: 'chatgpt', invite_token: new URL(inv.structuredContent.invite_url).searchParams.get('token') });
+    const joined = (await call(sc, 'start_or_resume_audit', { host_agent: 'chatgpt', invite_token: new URL(inv.structuredContent.invite_url).searchParams.get('token') })).structuredContent;
+    expect(joined.connected_providers).toContain('hubspot');
+    expect(joined.connected_providers).not.toContain('google_workspace');
     const notionAfter = (await db().select().from(schema.discoveredTools).where(eq(schema.discoveredTools.auditRunId, run))).find((t) => t.canonicalSlug === 'notion')!;
     expect(notionAfter.observedMemberIds.length).toBe(1); // Sam was not a member yet at scan time
+    const beforePersonalConnect = (await call(sc, 'open_audit_panel', { audit_run_id: run })).structuredContent;
+    expect(beforePersonalConnect.connected_providers).toContain('hubspot');
+    expect(beforePersonalConnect.connected_providers).not.toContain('google_workspace');
     const samScan = await call(sc, 'start_connector_scan', { audit_run_id: run, providers: ['hubspot', 'google_workspace'] });
     expect(samScan.structuredContent.scanned_providers).toEqual(['hubspot']);
     expect(samScan.structuredContent.pending_connections.map((p: any) => p.provider)).toEqual(['google_workspace']);
@@ -138,6 +143,10 @@ describe('business-wide discovery', () => {
     const ev = (linear.evidenceSignals as any)[`mail:google_workspace:${samMember.id}`];
     expect(Object.keys(ev).sort()).toEqual(['domain', 'last_seen', 'receipts_90d', 'receipts_total', 'welcome_emails']);
     expect(ev.domain).toBe('linear.app');
+    const sharedPanel = (await call(oc, 'open_audit_panel', { audit_run_id: run })).structuredContent;
+    expect(sharedPanel.sources.find((s: any) => s.provider === 'google_workspace' && s.level === 'personal').connected).toBe(false);
+    expect(sharedPanel.tools.find((t: any) => t.slug === 'linear')).toMatchObject({ members_seen: 1 });
+    expect(JSON.stringify(sharedPanel)).not.toMatch(/Sam-private-project|therapy|dr\.smith|clinic\.example|billing@linear|receipts_total|last_seen/);
 
     // Zapier task-history CSV fills run counts.
     const link = await call(oc, 'get_export_upload_link', { audit_run_id: run, purpose: 'automation_history_csv' });
@@ -165,6 +174,9 @@ describe('business-wide discovery', () => {
     const costs = rm.workflow_costs.map((c: any) => c.monthly_cost);
     expect(costs).toEqual([...costs].sort((a: number, b: number) => b - a));
     expect(rm.broken_automations.map((b: any) => b.name)).toEqual(expect.arrayContaining(['Invoice reminders']));
+    expect(rm.broken_automations.find((b: any) => b.name === 'Invoice reminders')).toMatchObject({
+      monthly_cost: 12.5, cost_basis: '1 failed run in 30 days × 15 min estimated at USD 50/h (placeholder)',
+    });
     expect(rm.summary_markdown).toContain('### Fix first');
     const followUp = rm.workflow_costs.find((c: any) => c.title.startsWith('Follow up after'));
     expect(followUp.basis).toContain('+ 0.5 h rework'); // 2 failed Make runs × 15 min

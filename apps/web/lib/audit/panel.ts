@@ -3,7 +3,7 @@ import { and, desc, eq, ne } from 'drizzle-orm';
 import { db, schema } from '../db/client';
 import type { ConfidenceScores } from '../db/schema';
 import { canAdminister, findMembership } from './members';
-import { requireRun } from './runs';
+import { requireRun, visibleConnectorGrants } from './runs';
 import { QUESTION_BUDGET } from '../interview/planner';
 import { SCANNABLE_NOW, isConfigured, providerConfig, supportsAdmin, type ProviderGroup } from '../connectors/registry';
 import { getProcessMap } from '../process/view';
@@ -27,14 +27,13 @@ export async function panelState(sub: string | undefined, input: { audit_run_id?
 
   const admin = canAdminister(ctx.role);
   const [ws] = await db().select().from(schema.workspaces).where(eq(schema.workspaces.id, run.workspaceId));
-  const grants = await db().select({ provider: schema.connectorGrants.provider, member: schema.connectorGrants.grantedByMemberId, level: schema.connectorGrants.scanLevel,
-    scanned: schema.connectorGrants.lastScannedAt }).from(schema.connectorGrants).where(eq(schema.connectorGrants.workspaceId, run.workspaceId));
+  const grants = await visibleConnectorGrants(ctx);
   const sources = SCANNABLE_NOW.flatMap((p) => {
     const c = providerConfig(p);
     const levels = (['personal', ...(supportsAdmin(p) && admin ? ['admin'] : [])] as const);
     return levels.map((level) => {
-      const g = grants.filter((x) => x.provider === p && x.level === level && (c.reach === 'business' || x.member === ctx.memberId));
-      return { provider: p, name: c.name, kind: KIND[c.group], group: c.group, level, reach: c.reach, configured: isConfigured(p) || c.auth === 'api_key',
+      const g = grants.filter((x) => x.provider === p && x.level === level);
+      return { provider: p, name: c.name, kind: KIND[c.group], group: c.group, level, reach: c.reach, configured: isConfigured(p),
         connected: g.length > 0, last_scanned_at: g.map((x) => x.scanned?.toISOString()).filter(Boolean).sort().at(-1) ?? null };
     });
   });
@@ -49,7 +48,7 @@ export async function panelState(sub: string | undefined, input: { audit_run_id?
   return {
     audit_run_id: run.id, status: run.status, confidence_scores: run.confidenceScores, questions_asked: run.questionsAsked,
     questions_remaining: QUESTION_BUDGET - run.questionsAsked, initial_tab,
-    connected_providers: [...new Set(grants.map((g) => g.provider))].sort(),
+    connected_providers: [...new Set(sources.filter((s) => s.connected).map((s) => s.provider))].sort(),
     discovered_tools_count: tools.filter((t) => t.verificationStatus !== 'abandoned').length, discovered_workflows_count: workflows.length,
     workspace: { name: ws.displayName ?? "Your business", currency: ws.currency, rate_set: ws.defaultHourlyRate !== null },
     me: { role: ctx.role, can_admin: admin },

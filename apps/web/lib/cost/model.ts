@@ -15,6 +15,7 @@ type Wf = typeof schema.discoveredWorkflows.$inferSelect;
 export const WEEKS_PER_MONTH = 4.33;
 export const PLACEHOLDER_HOURLY_RATE = 50;
 export const DEFAULTS_VERSION = defaults.version;
+export const DEFAULT_MINUTES_TO_FIX = defaults.minutes_per_failed_run_fix;
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export type Method = 'measured_volume' | 'self_reported' | 'blended';
@@ -51,7 +52,7 @@ export function estimate(i: CostInputs, rate: Rate): Estimate | null {
   let runsPerMonth: number;
   let runsSource: string;
   if (i.measured && i.measured.runs_30d > 0) { runsPerMonth = i.measured.runs_30d; runsSource = `measured:${i.measured.source}`; }
-  else if (i.interview?.runs_per_week !== undefined) { runsPerMonth = round2(i.interview.runs_per_week * WEEKS_PER_MONTH); runsSource = 'interview'; }
+  else if (i.interview?.runs_per_week !== undefined) { runsPerMonth = i.interview.runs_per_week * WEEKS_PER_MONTH; runsSource = 'interview'; }
   else if (i.frequency && RUNS_PER_MONTH[i.frequency] !== null) { runsPerMonth = RUNS_PER_MONTH[i.frequency]!; runsSource = 'frequency'; }
   else return null;
   const measured = runsSource.startsWith('measured');
@@ -60,16 +61,17 @@ export function estimate(i: CostInputs, rate: Rate): Estimate | null {
   const minutesPerRun = interviewMinutes ?? defaultMinutes(i.default_key);
   const minutesSource: MinutesSource = interviewMinutes !== undefined ? 'interview' : 'category_default';
 
-  const failureRework = i.automation_failures ? i.automation_failures.failed_runs_30d * defaults.minutes_per_failed_run_fix / 60 : 0;
-  const reworkHoursMonth = round2(i.interview?.rework_hours_month ?? failureRework);
-  const monthlyHours = round2(runsPerMonth * minutesPerRun / 60 + reworkHoursMonth);
+  const failureRework = i.automation_failures ? i.automation_failures.failed_runs_30d * DEFAULT_MINUTES_TO_FIX / 60 : 0;
+  const reworkHoursMonth = i.interview?.rework_hours_month ?? failureRework;
+  const monthlyHours = runsPerMonth * minutesPerRun / 60 + reworkHoursMonth;
 
   const method: Method = measured ? (minutesSource === 'interview' ? 'blended' : 'measured_volume') : 'self_reported';
   const confidence = measured ? (minutesSource === 'interview' ? 0.9 : 0.7)
     : runsSource === 'interview' && minutesSource === 'interview' ? 0.5 : 0.3;
 
   return {
-    method, runsPerMonth: round2(runsPerMonth), minutesPerRun, minutesSource, hourlyRate: rate.rate, reworkHoursMonth, monthlyHours,
+    method, runsPerMonth: round2(runsPerMonth), minutesPerRun, minutesSource, hourlyRate: rate.rate,
+    reworkHoursMonth: round2(reworkHoursMonth), monthlyHours: round2(monthlyHours),
     monthlyCost: round2(monthlyHours * rate.rate), confidence,
     inputs: { ...i, defaults_version: DEFAULTS_VERSION, ...(minutesSource === 'category_default' ? { default_minutes: minutesPerRun } : {}),
       rate_source: rate.source, rate_is_placeholder: rate.source === 'placeholder', runs_source: runsSource },

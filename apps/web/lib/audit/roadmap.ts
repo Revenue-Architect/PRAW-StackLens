@@ -1,13 +1,11 @@
 // build_integration_roadmap: joins the run's stack, workflows, costs and automations against the catalog.
 import { eq } from 'drizzle-orm';
 import { db, schema } from '../db/client';
-import { recomputeRun, round2 } from '../cost/model';
+import { DEFAULT_MINUTES_TO_FIX, PLACEHOLDER_HOURLY_RATE, recomputeRun, round2, type CostInputs } from '../cost/model';
 import { pickFirstDomino, rankRoadmap, roadmapMarkdown, type Host, type WorkflowIn } from '../mcp/catalog';
 import type { MemberContext } from './members';
 import { requireRun } from './runs';
 import { activeWorkflows, isHighRisk, loadCatalog } from './stack';
-
-export const DEFAULT_MINUTES_TO_FIX = 15;
 
 export async function buildRoadmap(ctx: MemberContext, input: { audit_run_id: string; target_hosts?: Host[] }) {
   const run = await requireRun(ctx, input.audit_run_id);
@@ -42,11 +40,13 @@ export async function buildRoadmap(ctx: MemberContext, input: { audit_run_id: st
     });
     const first = pickFirstDomino(items, deploy.first_domino_key);
 
-    const effRate = rate ?? 50;
+    const effRate = rate ?? PLACEHOLDER_HOURLY_RATE;
     const broken = autos.filter((a) => a.status === 'erroring' || a.status === 'paused' || ((a.runs30d ?? 0) > 0 && (a.failedRuns30d ?? 0) / (a.runs30d ?? 1) > 0.05))
       .map((a) => ({
         automation_id: a.id, name: a.name, platform: a.platformSlug, status: a.status, failed_runs_30d: a.failedRuns30d ?? 0,
         monthly_cost: round2(((a.failedRuns30d ?? 0) * DEFAULT_MINUTES_TO_FIX / 60) * effRate),
+        cost_basis: a.failedRuns30d === null ? 'Run history unavailable'
+          : `${a.failedRuns30d} failed run${a.failedRuns30d === 1 ? '' : 's'} in 30 days × ${DEFAULT_MINUTES_TO_FIX} min estimated at ${ws.currency} ${effRate}/h (${rate === null ? 'placeholder' : 'team rate'})`,
       }))
       .sort((a, b) => b.monthly_cost - a.monthly_cost || a.name.localeCompare(b.name));
 
@@ -80,12 +80,21 @@ export async function buildRoadmap(ctx: MemberContext, input: { audit_run_id: st
 }
 
 /** One line saying what a cost rests on, e.g. "42 a month (counted) × 6 min (typical for this kind of step) at $50/h (placeholder)". */
-export function costBasis(e: typeof schema.workflowCostEstimates.$inferSelect, currency: string) {
-  const i = e.inputsJson as { runs_source?: string; rate_source?: string };
+type BasisFields = Pick<typeof schema.workflowCostEstimates.$inferSelect,
+  'inputsJson' | 'minutesSource' | 'failureReworkHoursMonth' | 'runsPerMonth' | 'minutesPerRun' | 'hourlyRate'>;
+
+export function costBasis(e: BasisFields, currency: string) {
+  const i = e.inputsJson as CostInputs & { runs_source?: string; rate_source?: string };
   const runs = i.runs_source?.startsWith('measured') ? 'counted' : i.runs_source === 'frequency' ? 'from how often it happens' : 'as told';
   const mins = e.minutesSource === 'interview' ? 'as told' : 'typical for this kind of step';
   const rate = i.rate_source === 'placeholder' ? 'placeholder' : i.rate_source === 'member' ? "owner's rate" : 'team rate';
   const cur = currency === 'USD' ? '$' : `${currency} `;
-  const rework = Number(e.failureReworkHoursMonth) > 0 ? ` + ${Number(e.failureReworkHoursMonth)} h rework` : '';
+  const reworkHours = Number(e.failureReworkHoursMonth);
+  let rework = '';
+  if (reworkHours > 0) {
+    const basis = i.interview?.rework_hours_month !== undefined ? 'interview'
+      : i.automation_failures ? `${i.automation_failures.failed_runs_30d} failed runs × ${DEFAULT_MINUTES_TO_FIX} min estimated` : 'estimated';
+    rework = ` + ${reworkHours} h rework (${basis})`;
+  }
   return `${Number(e.runsPerMonth)} a month (${runs}) × ${Number(e.minutesPerRun)} min (${mins})${rework} at ${cur}${Number(e.hourlyRate)}/h (${rate})`;
 }

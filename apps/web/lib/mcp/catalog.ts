@@ -111,9 +111,9 @@ export function pickFirstDomino(items: RoadmapItem[], chosenKey?: string) {
 
 const money = (n: number, cur: string) => `${cur === 'USD' ? '$' : `${cur} `}${Math.round(n).toLocaleString('en-US')}`;
 
-export function roadmapMarkdown(r: { first: RoadmapItem | null; items: RoadmapItem[]; currency: string; rateIsPlaceholder: boolean; broken: { name: string; monthly_cost: number; status?: string }[] }) {
+export function roadmapMarkdown(r: { first: RoadmapItem | null; items: RoadmapItem[]; currency: string; rateIsPlaceholder: boolean; broken: { name: string; monthly_cost: number; status?: string; cost_basis?: string }[] }) {
   const cost = (i: RoadmapItem) => i.cost_method === 'unpriced' ? 'not priced yet' : `${money(i.monthly_cost, r.currency)}/mo, ${i.monthly_hours} h/mo`;
-  const line = (i: RoadmapItem) => `- **${i.title}** — ${cost(i)} · ${i.tools.map((t) => t.name).join(' + ') || 'no tools named'} · ${i.pattern.replace(/_/g, ' ')}`;
+  const line = (i: RoadmapItem) => `- **${i.title}** — ${cost(i)} · ${i.tools.map((t) => t.name).join(' + ') || 'no tools named'} · ${i.pattern.replace(/_/g, ' ')}${i.cost_method === 'unpriced' ? '' : `\n  ${i.cost_basis} (confidence ${i.cost_confidence}).`}`;
   const group = (t: Tier, h: string) => {
     const xs = r.items.filter((i) => i.tier === t && i !== r.first);
     return xs.length ? `\n### ${h}\n${xs.map(line).join('\n')}\n` : '';
@@ -121,7 +121,7 @@ export function roadmapMarkdown(r: { first: RoadmapItem | null; items: RoadmapIt
   return [
     '# StackLens integration roadmap',
     r.first ? `\n## First Domino: ${r.first.title}\n${money(r.first.monthly_cost, r.currency)}/month today: ${r.first.cost_basis} (confidence ${r.first.cost_confidence}). Path: ${r.first.tools.map((t) => `${t.name} via ${t.via ?? t.path.replace(/_/g, ' ')}`).join(', ') || 'custom build'}. Pattern: ${r.first.pattern.replace(/_/g, ' ')}.\n${r.first.guardrails.map((g) => `- ${g}`).join('\n')}` : '\n_No workflows yet. Answer the interview to build the roadmap._',
-    r.broken.length ? `\n### Fix first\n${r.broken.map((b) => `- **${b.name}** — ${b.monthly_cost > 0 ? `${money(b.monthly_cost, r.currency)}/mo in rework` : (b.status ?? 'erroring')}`).join('\n')}\n` : '',
+    r.broken.length ? `\n### Fix first\n${r.broken.map((b) => `- **${b.name}** — ${b.monthly_cost > 0 ? `${money(b.monthly_cost, r.currency)}/mo in rework` : (b.status ?? 'erroring')}${b.cost_basis ? `\n  ${b.cost_basis}.` : ''}`).join('\n')}\n` : '',
     group('ready_today', 'Ready today'), group('orchestrated', 'Orchestrated'), group('custom_or_local_agent', 'Custom / Phase 2-3'),
     r.rateIsPlaceholder ? `\n_Costs use a placeholder rate of $${PLACEHOLDER_HOURLY_RATE}/hour until the owner sets the real one._` : '',
   ].join('\n');
