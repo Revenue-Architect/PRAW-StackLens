@@ -1,6 +1,6 @@
 // Milestone 3 tools: start_connector_scan and get_export_upload_link.
 import { fromJsonSchema, inputRequired, type McpServer } from '@modelcontextprotocol/server';
-import { toolContract } from '../contracts';
+import { toolContract, toolMeta } from '../contracts';
 import { UserFacingError } from '../../audit/errors';
 import { requireMember } from '../../audit/members';
 import { signState, verifyState } from '../../connectors/link';
@@ -35,7 +35,7 @@ export function registerM3Tools(server: McpServer, sub: string | undefined) {
     const c = toolContract(name);
     server.registerTool(name, {
       description: c.description, inputSchema: fromJsonSchema(c.inputSchema as any), outputSchema: fromJsonSchema(c.outputSchema as any),
-      annotations: c.annotations, ...(c._meta ? { _meta: c._meta } : {}),
+      annotations: c.annotations, ...(c._meta ? { _meta: toolMeta(c) } : {}),
     }, (async (args: unknown, extra: unknown) => {
       if (!sub) return { isError: true, content: [{ type: 'text', text: 'Sign in to StackLens first.' }] };
       try { return await fn(args ?? {}, extra, sub); } catch (e) { return err(e); }

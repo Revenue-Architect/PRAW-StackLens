@@ -152,6 +152,16 @@ export async function submitAnswers(ctx: MemberContext, runId: string, answers: 
     const rejected: SubmitResult['rejected'] = [];
     let accepted = 0;
     for (const a of answers) {
+      // Panel edits (question_number 0): confirming or adding tools and workflows is a correction, not a question.
+      if (a.question_number === 0) {
+        const key = a.question_key as QuestionKey;
+        if (!PANEL_EDITS.includes(key)) { rejected.push({ question_number: 0, reason: `Only ${PANEL_EDITS.join(', ')} can be sent without a question.` }); continue; }
+        const parsed = ANSWERS[key].safeParse(a.value);
+        if (!parsed.success) { rejected.push({ question_number: 0, reason: parsed.error.issues.map((i) => `${i.path.join('.') || 'value'}: ${i.message}`).join('; ') }); continue; }
+        await applyAnswer(tx, ctx, run, catalog, key, parsed.data);
+        accepted++;
+        continue;
+      }
       const turn = turns.find((t) => t.questionNumber === a.question_number);
       if (!turn || turn.questionKey !== a.question_key) { rejected.push({ question_number: a.question_number, reason: 'That question was not asked in this audit. Call get_next_interview_batch.' }); continue; }
       const def = byKey.get(turn.questionKey as QuestionKey)!;
@@ -173,6 +183,8 @@ export async function submitAnswers(ctx: MemberContext, runId: string, answers: 
     };
   });
 }
+
+export const PANEL_EDITS: QuestionKey[] = ['confirm_stack', 'missing_tools', 'confirm_workflows'];
 
 const STRICTNESS: Record<RiskTier, number> = { read_only: 3, human_approval: 2, review_required: 1, autonomous_safe: 0 };
 

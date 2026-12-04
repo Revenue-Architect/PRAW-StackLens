@@ -20,3 +20,10 @@ export function toolContract(name: string): ToolContract {
 
 export const allContracts = () => [...byName.values()];
 export const contractMeta = contracts as unknown as { server_name: string; server_version: string; ui_resources: { uri: string }[] };
+
+/** Tool _meta with the MCP Apps UI link in both the current (`ui.resourceUri`) and legacy (`ui/resourceUri`) spellings. */
+export function toolMeta(c: ToolContract): Record<string, unknown> | undefined {
+  if (!c._meta) return undefined;
+  const uri = (c._meta.ui as { resourceUri?: string } | undefined)?.resourceUri;
+  return uri ? { ...c._meta, 'ui/resourceUri': uri } : c._meta;
+}

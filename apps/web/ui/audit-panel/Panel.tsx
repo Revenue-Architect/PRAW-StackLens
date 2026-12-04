@@ -1,0 +1,128 @@
+// StackLens Conversation Panel: a 5-tab cockpit. The next action is always the biggest button on screen.
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { App } from '@modelcontextprotocol/ext-apps';
+import { call, isHandoff, isPanelState, isRoadmap, type Handoff, type PanelState, type Roadmap } from './api';
+import { ProcessesTab, RoadmapTab, SourcesTab, StackTab, InterviewTab, download } from './tabs';
+
+export type Tab = 'sources' | 'stack' | 'processes' | 'interview' | 'roadmap';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'sources', label: 'Sources & Team' }, { id: 'stack', label: 'Discovered Stack' }, { id: 'processes', label: 'Processes' },
+  { id: 'interview', label: 'Interview' }, { id: 'roadmap', label: 'Roadmap' },
+];
+const PILLS: { key: keyof PanelState['confidence_scores']; label: string }[] = [
+  { key: 'software', label: 'Software' }, { key: 'workflows', label: 'Workflows' }, { key: 'impact', label: 'Impact' },
+  { key: 'governance', label: 'Governance' }, { key: 'deployment', label: 'Surface' },
+];
+export const READY = 0.75;
+
+export type Ctx = {
+  app: App; state: PanelState; busy: string | null; error: string | null;
+  run: (label: string, fn: () => Promise<unknown>) => Promise<void>; refresh: () => Promise<void>;
+  setTab: (t: Tab) => void; handoff: Handoff | null; setHandoff: (h: Handoff | null) => void; setRoadmap: (r: Roadmap) => void;
+};
+
+export function Panel({ app, initial }: { app: App; initial: PanelState | null }) {
+  const [state, setState] = useState<PanelState | null>(initial);
+  const [tab, setTab] = useState<Tab>((initial?.initial_tab as Tab) ?? 'sources');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [handoff, setHandoff] = useState<Handoff | null>(null);
+
+  const refresh = useCallback(async () => {
+    const s = await call<PanelState>(app, 'open_audit_panel', state?.audit_run_id ? { audit_run_id: state.audit_run_id } : {});
+    setState(s);
+  }, [app, state?.audit_run_id]);
+
+  const run = useCallback(async (label: string, fn: () => Promise<unknown>) => {
+    setBusy(label); setError(null);
+    try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(null); }
+  }, []);
+
+  // Live updates: any StackLens tool the model calls lands here.
+  useEffect(() => {
+    app.ontoolresult = (r) => {
+      const sc = (r as { structuredContent?: unknown }).structuredContent;
+      if (isPanelState(sc)) { setState(sc); if (sc.initial_tab) setTab(sc.initial_tab as Tab); return; }
+      if (isHandoff(sc)) { setHandoff(sc); setTab('roadmap'); }
+      if (isRoadmap(sc)) setState((s) => (s ? { ...s, roadmap: sc } : s));
+      void refresh().catch(() => undefined);
+    };
+    return () => { app.ontoolresult = undefined; };
+  }, [app, refresh]);
+
+  useEffect(() => { if (!state) void run('Loading', refresh); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setRoadmap = useCallback((r: Roadmap) => setState((s) => (s ? { ...s, roadmap: r } : s)), []);
+
+  if (!state) return <div className="shell"><div className="loading">{error ?? 'Loading…'}</div></div>;
+  const ctx: Ctx = { app, state, busy, error, run, refresh, setTab, handoff, setHandoff, setRoadmap };
+
+  if (state.status === 'no_audit') {
+    return (
+      <div className="shell center">
+        <button className="primary hero" disabled={!!busy} onClick={() => run('Starting', async () => {
+          await call(app, 'start_or_resume_audit', { host_agent: 'chatgpt' });
+          setState(await call<PanelState>(app, 'open_audit_panel', {}));
+        })}>{busy ?? 'Start audit'}</button>
+        {error && <p className="error">{error}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="shell">
+      <header className="top">
+        <div className="pills">
+          {PILLS.map((p) => {
+            const v = state.confidence_scores[p.key] ?? 0;
+            return <span key={p.key} className={`pill ${v >= READY ? 'ready' : v >= 0.4 ? 'mid' : 'low'}`}>{p.label} <b>{Math.round(v * 100)}%</b></span>;
+          })}
+          <span className="pill count">{state.questions_asked} / 10 questions used</span>
+        </div>
+        <NextAction ctx={ctx} />
+        <nav className="tabs" role="tablist">
+          {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}{badge(state, t.id)}</button>)}
+        </nav>
+      </header>
+      {error && <div className="error" role="alert">{error}</div>}
+      <main>
+        {tab === 'sources' && <SourcesTab ctx={ctx} />}
+        {tab === 'stack' && <StackTab ctx={ctx} />}
+        {tab === 'processes' && <ProcessesTab ctx={ctx} />}
+        {tab === 'interview' && <InterviewTab ctx={ctx} />}
+        {tab === 'roadmap' && <RoadmapTab ctx={ctx} />}
+      </main>
+    </div>
+  );
+}
+
+function badge(s: PanelState, t: Tab) {
+  const n = t === 'interview' ? s.pending_questions?.length ?? 0 : t === 'processes' ? (s.automations ?? []).filter((a) => a.status === 'erroring').length : 0;
+  return n ? <span className={`badge ${t === 'processes' ? 'bad' : ''}`}>{n}</span> : null;
+}
+
+/** The one thing to do next, worked out from the audit's state. */
+export function nextAction(s: PanelState): { id: string; label: string; tab: Tab } {
+  const scores = Object.values(s.confidence_scores);
+  if (s.pending_questions?.length) return { id: 'answer', label: `Answer ${s.pending_questions.length} question${s.pending_questions.length > 1 ? 's' : ''}`, tab: 'interview' };
+  if (!(s.sources ?? []).some((x) => x.connected) && !(s.tools ?? []).length) return { id: 'connect', label: 'Connect your first source', tab: 'sources' };
+  if (s.questions_remaining > 0 && scores.some((v) => v < READY) && !s.roadmap) return { id: 'ask', label: 'Next questions', tab: 'interview' };
+  if (!s.roadmap) return { id: 'roadmap', label: 'Build roadmap', tab: 'roadmap' };
+  const fd = s.roadmap.first_domino as { workflow_id?: string; title?: string };
+  if (fd.workflow_id && !(s.handoffs ?? []).some((h) => h.workflow_id === fd.workflow_id)) return { id: 'build', label: `Build this: ${fd.title}`, tab: 'roadmap' };
+  return { id: 'export', label: 'Export roadmap', tab: 'roadmap' };
+}
+
+function NextAction({ ctx }: { ctx: Ctx }) {
+  const a = useMemo(() => nextAction(ctx.state), [ctx.state]);
+  const go = () => {
+    ctx.setTab(a.tab);
+    if (a.id === 'ask') return ctx.run('Picking questions', async () => { await call(ctx.app, 'get_next_interview_batch', { audit_run_id: ctx.state.audit_run_id }); await ctx.refresh(); });
+    if (a.id === 'roadmap') return ctx.run('Building roadmap', async () => { ctx.setRoadmap(await call<Roadmap>(ctx.app, 'build_integration_roadmap', { audit_run_id: ctx.state.audit_run_id })); await ctx.refresh(); });
+    if (a.id === 'export' && ctx.state.roadmap) return ctx.run('Exporting', () => download(ctx, 'stacklens-roadmap.md', 'text/markdown', ctx.state.roadmap!.summary_markdown));
+    if (a.id === 'build') return ctx.run('Building handoff', async () => {
+      ctx.setHandoff(await call<Handoff>(ctx.app, 'generate_automation_handoff', { audit_run_id: ctx.state.audit_run_id })); await ctx.refresh();
+    });
+  };
+  return <button className="primary next" data-action={a.id} disabled={!!ctx.busy} onClick={go}>{ctx.busy ? `${ctx.busy}…` : a.label}</button>;
+}

@@ -28,7 +28,7 @@ See `CHANGELOG-v2.md`.
 3. Feed `docs/ARCHITECTURE-SPEC.md`, `docs/DATABASE-SCHEMA.sql`, `docs/MCP-TOOL-CONTRACTS.json`, and Milestone 1 from `docs/CODEX-MILESTONES.md` into Codex.
 4. Proceed sequentially through Milestones 2–7, validating each stage with MCP Inspector before moving forward.
 
-## Running the app (Milestones 1-2 built)
+## Running the app (Milestones 1-6 built)
 
 ```bash
 pnpm install
@@ -37,8 +37,15 @@ pnpm db:push && pnpm db:seed                    # applies docs/DATABASE-SCHEMA.s
 pnpm test                                       # needs Postgres; set TEST_DATABASE_ADMIN_URL to a superuser URL
 pnpm build && pnpm start                        # MCP endpoint: http://localhost:3000/mcp
 pnpm smoke                                      # live OAuth + full text-only audit against the running server
+pnpm --filter web build:panel                   # after editing apps/web/ui/audit-panel (pnpm build runs it too)
 ```
 
+The Conversation Panel (`ui://stacklens/audit-panel.html`) is bundled from `apps/web/ui/audit-panel` into one
+self-contained HTML string. Preview it at `/ui/audit-panel`; `tests/ui/panel.test.ts` drives it inside an MCP Apps
+host (AppBridge in Chromium) against the real server.
+
 Built so far: OAuth 2.1 authorization server (CIMD first, DCR fallback, PKCE S256, RFC 8707/9207, rotating refresh tokens),
-stateless MCP `2026-07-28` endpoint with the tasks extension, workspace members and invites (`/join`), and the six
-Milestone 2 tools with the 10-question interview engine and ROI roadmap. Milestones 3-7 are next.
+stateless MCP `2026-07-28` endpoint with the tasks extension, workspace members and invites (`/join`), the 10-question
+interview and roadmap (M2), connector scans and ChatGPT export upload (M3), business-wide admin scans, process maps and
+automation inventory (M4), the cost-of-process model and automation handoffs with shadow tests (M5), and the MCP Apps
+Conversation Panel (M6). Milestone 7 (plugin ZIP builder) is next.

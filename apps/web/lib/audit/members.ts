@@ -15,7 +15,7 @@ export type MemberContext = {
   sub: string;
 };
 
-async function findMembership(sub: string): Promise<MemberContext | null> {
+export async function findMembership(sub: string): Promise<MemberContext | null> {
   const [m] = await db().select().from(schema.workspaceMembers)
     .where(eq(schema.workspaceMembers.memberSub, sub))
     .orderBy(desc(schema.workspaceMembers.joinedAt)).limit(1);

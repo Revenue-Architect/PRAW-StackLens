@@ -60,3 +60,16 @@ export async function handleUploadPost(req: Request): Promise<Response> {
     return json(500, { error: 'Something went wrong reading that file.' });
   }
 }
+
+/**
+ * The Conversation Panel posts files from the host's sandboxed frame, so upload responses allow any origin.
+ * Safe because the single-use token in the URL is the only credential; no cookies are read.
+ */
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' };
+export async function handleUploadPostCors(req: Request): Promise<Response> {
+  const res = await handleUploadPost(req);
+  const h = new Headers(res.headers);
+  for (const [k, v] of Object.entries(CORS)) h.set(k, v);
+  return new Response(res.body, { status: res.status, headers: h });
+}
+export const handleUploadOptions = () => new Response(null, { status: 204, headers: CORS });

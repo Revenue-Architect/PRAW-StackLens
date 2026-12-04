@@ -71,8 +71,22 @@ export type QuestionDef = {
 const list = (items: string[]) => items.slice(0, 12).join(', ');
 const toolEnum = (v: PlannerView, filter: (t: PlannerView['tools'][number]) => boolean = () => true) =>
   v.tools.filter(filter).map((t) => t.slug);
+/** Tool keys plus their display names, for record-shaped answers (one row per tool). */
+const toolKeys = (v: PlannerView, filter: (t: PlannerView['tools'][number]) => boolean) => {
+  const ts = v.tools.filter(filter);
+  return { 'x-keys': ts.map((t) => t.slug), 'x-key-labels': ts.map((t) => t.name) };
+};
 const wfEnum = (v: PlannerView) => v.workflows.map((w) => w.key);
-const json = (s: z.ZodType) => z.toJSONSchema(s, { io: 'input' }) as Record<string, unknown>;
+// Stored as jsonb, which reorders object keys, so each object level carries its field order in x-order.
+const withOrder = (n: any): any => {
+  if (!n || typeof n !== 'object') return n;
+  if (Array.isArray(n)) return n.map(withOrder);
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(n)) out[k] = withOrder(v);
+  if (n.properties && typeof n.properties === 'object') out['x-order'] = Object.keys(n.properties);
+  return out;
+};
+const json = (s: z.ZodType) => withOrder(z.toJSONSchema(s, { io: 'input' })) as Record<string, unknown>;
 const withEnum = (schema: Record<string, unknown>, path: string[], values: string[], labels?: string[]) => {
   let node = schema as Record<string, any>;
   for (const p of path) node = node[p];
@@ -98,7 +112,7 @@ export const BANK: QuestionDef[] = [
     key: 'seat_counts', dimension: 'software',
     available: (v) => v.tools.some((t) => t.verification !== 'abandoned'),
     text: () => 'Roughly how many people use each of these tools?',
-    schema: (v) => ({ ...json(ANSWERS.seat_counts), 'x-keys': toolEnum(v, (t) => t.verification !== 'abandoned') }),
+    schema: (v) => ({ ...json(ANSWERS.seat_counts), ...toolKeys(v, (t) => t.verification !== 'abandoned') }),
   },
   {
     key: 'confirm_workflows', dimension: 'workflows',
@@ -131,8 +145,12 @@ export const BANK: QuestionDef[] = [
         asked.length ? `For ${list(asked.map((w) => w.title))}: how many times a week does each happen, how many minutes does each take, and how painful is it (1-5)?` : '',
       ].filter(Boolean).join(' ');
     },
-    schema: (v) => withEnum(json(ANSWERS.workflow_economics), ['properties', 'items', 'items', 'properties', 'workflow_key'],
-      v.workflows.slice(0, 5).map((w) => w.key), v.workflows.slice(0, 5).map((w) => w.title)),
+    schema: (v) => ({
+      ...withEnum(json(ANSWERS.workflow_economics), ['properties', 'items', 'items', 'properties', 'workflow_key'],
+        v.workflows.slice(0, 5).map((w) => w.key), v.workflows.slice(0, 5).map((w) => w.title)),
+      // Workflows whose runs were counted by a scan: the form asks only for minutes and pain.
+      'x-measured': v.workflows.slice(0, 5).filter((w) => w.measuredPerMonth).map((w) => w.key),
+    }),
   },
   {
     key: 'hourly_rate', dimension: 'impact', adminOnly: true,
@@ -151,7 +169,7 @@ export const BANK: QuestionDef[] = [
     key: 'risk_tiers', dimension: 'governance', adminOnly: true,
     available: (v) => v.tools.some((t) => t.highRisk && t.verification !== 'abandoned'),
     text: (v) => `How much may an AI do in ${list(v.tools.filter((t) => t.highRisk && t.verification !== 'abandoned').map((t) => t.name))}? Read only, write after a person approves, or write on its own?`,
-    schema: (v) => ({ ...json(ANSWERS.risk_tiers), 'x-keys': toolEnum(v, (t) => t.highRisk && t.verification !== 'abandoned') }),
+    schema: (v) => ({ ...json(ANSWERS.risk_tiers), ...toolKeys(v, (t) => t.highRisk && t.verification !== 'abandoned') }),
   },
   {
     key: 'data_rules', dimension: 'governance', adminOnly: true,

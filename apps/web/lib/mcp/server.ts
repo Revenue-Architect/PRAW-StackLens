@@ -7,6 +7,7 @@ import { cancelTask, getTask, TaskError, updateTask } from './tasks';
 import { registerM2Tools } from './tools';
 import { registerM3Tools } from './tools/scan';
 import { registerM5Tools } from './tools/handoff';
+import { registerPanel } from './tools/panel';
 
 export const TASKS_EXTENSION = 'io.modelcontextprotocol/tasks';
 export const SERVER_INSTRUCTIONS: string = contracts.initialization_instructions;
@@ -19,11 +20,12 @@ export function createStackLensServer(ctx: McpRequestContext) {
   const sub = (ctx.authInfo?.extra as { sub?: string } | undefined)?.sub;
   const server = new McpServer({ name: contracts.server_name, version: contracts.server_version }, {
     instructions: SERVER_INSTRUCTIONS,
-    capabilities: { tools: {}, extensions: { [TASKS_EXTENSION]: {} } } as any,
+    capabilities: { tools: {}, resources: {}, extensions: { [TASKS_EXTENSION]: {} } } as any,
   });
   registerM2Tools(server, sub);
   registerM3Tools(server, sub);
   registerM5Tools(server, sub);
+  registerPanel(server, sub);
 
   const withMember = <P>(fn: (m: Awaited<ReturnType<typeof requireMember>>, p: P) => Promise<Record<string, unknown>>) => async (p: P) => {
     if (!sub) throw new TaskError(-32602, 'Task not found');

@@ -5,6 +5,7 @@ import { GET as challenge } from '../../app/.well-known/openai-apps-challenge/ro
 import { M2_TOOLS } from '../../lib/mcp/tools';
 import { M3_TOOLS } from '../../lib/mcp/tools/scan';
 import { M5_TOOLS } from '../../lib/mcp/tools/handoff';
+import { M6_TOOLS, PANEL_URI } from '../../lib/mcp/tools/panel';
 import { SERVER_INSTRUCTIONS } from '../../lib/mcp/server';
 import { createTask } from '../../lib/mcp/tasks';
 import { resolveMember } from '../../lib/audit/members';
@@ -21,18 +22,43 @@ describe('POST /mcp (stateless 2026-07-28)', () => {
     expect(client.getNegotiatedProtocolVersion()).toBe('2026-07-28');
   });
 
-  it('lists the Milestone 2 tools exactly as the contract defines them', async () => {
+  it('lists every contract tool exactly as the contract defines it', async () => {
     const u = await newUser();
     const client = await mcpClient(u.token);
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual([...M2_TOOLS, ...M3_TOOLS, ...M5_TOOLS].sort());
+    expect(tools.map((t) => t.name).sort()).toEqual([...M2_TOOLS, ...M3_TOOLS, ...M5_TOOLS, ...M6_TOOLS].sort());
+    expect(tools.map((t) => t.name).sort()).toEqual((contracts.tools as any[]).map((t) => t.name).sort());
     for (const t of tools) {
       const c = (contracts.tools as any[]).find((x) => x.name === t.name);
       expect(t.annotations).toMatchObject(c.annotations);
       expect(t.description).toBe(c.description);
-      expect(t.inputSchema).toMatchObject({ type: 'object', required: c.inputSchema.required });
+      expect(t.inputSchema).toMatchObject({ type: 'object', ...(c.inputSchema.required ? { required: c.inputSchema.required } : {}) });
       if (c._meta) expect(t._meta).toMatchObject(c._meta);
+      if (c._meta?.ui) expect((t._meta as any)['ui/resourceUri']).toBe(PANEL_URI);
     }
+  });
+
+  it('serves the Conversation Panel as an MCP Apps resource, and open_audit_panel works with {}', async () => {
+    const u = await newUser();
+    const client = await mcpClient(u.token);
+    const { resources } = await client.listResources();
+    expect(resources).toEqual([expect.objectContaining({ uri: PANEL_URI, mimeType: 'text/html;profile=mcp-app' })]);
+    const read = await client.readResource({ uri: PANEL_URI });
+    const html = (read.contents[0] as any).text as string;
+    expect(read.contents[0]).toMatchObject({ mimeType: 'text/html;profile=mcp-app', _meta: { ui: { csp: { connectDomains: [new URL(BASE).origin] } } } });
+    expect(html).toMatch(/^<!doctype html>/);
+    expect(html).not.toMatch(/<script[^>]+src=|<link[^>]+href=/); // self-contained
+
+    const none = await client.callTool({ name: 'open_audit_panel', arguments: {} });
+    expect(none.structuredContent).toMatchObject({ audit_run_id: null, status: 'no_audit', questions_asked: 0, questions_remaining: 10 });
+    expect((none.content as any)[0].text).toContain('start_or_resume_audit');
+
+    await client.callTool({ name: 'start_or_resume_audit', arguments: { host_agent: 'chatgpt' } });
+    const p: any = (await client.callTool({ name: 'open_audit_panel', arguments: {} })).structuredContent;
+    expect(p.status).toBe('initialized');
+    expect(p.me).toEqual({ role: 'owner', can_admin: true });
+    expect(p.sources.some((s: any) => s.provider === 'google_workspace' && s.level === 'admin')).toBe(true);
+    expect(p.tools).toEqual([]);
   });
 
   it('returns 401 with a resource_metadata challenge without a valid token', async () => {

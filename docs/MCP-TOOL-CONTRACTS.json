@@ -52,6 +52,7 @@
             "enum": [
               "sources",
               "stack",
+              "processes",
               "interview",
               "roadmap"
             ],
@@ -112,6 +113,63 @@
           },
           "discovered_workflows_count": {
             "type": "integer"
+          },
+          "initial_tab": {
+            "type": "string"
+          },
+          "workspace": {
+            "type": "object"
+          },
+          "me": {
+            "type": "object"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "pending_questions": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "process_maps": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "automations": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "roadmap": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "handoffs": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
           }
         }
       }
@@ -603,8 +661,9 @@
               "properties": {
                 "question_number": {
                   "type": "integer",
-                  "minimum": 1,
-                  "maximum": 10
+                  "minimum": 0,
+                  "maximum": 10,
+                  "description": "The number from get_next_interview_batch. 0 sends a direct edit from the panel (confirm_stack, missing_tools or confirm_workflows) without using a question."
                 },
                 "question_key": {
                   "type": "string"

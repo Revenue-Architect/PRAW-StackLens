@@ -4,15 +4,17 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "tsx scripts/build-panel.ts && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:push": "tsx scripts/db-push.ts",
     "db:seed": "tsx scripts/db-seed.ts",
-    "smoke": "tsx scripts/smoke.ts"
+    "smoke": "tsx scripts/smoke.ts",
+    "build:panel": "tsx scripts/build-panel.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/ext-apps": "2.1.0",
     "@modelcontextprotocol/ext-tasks": "0.2.3",
     "@modelcontextprotocol/server": "2.4.0",
     "drizzle-orm": "0.45.4",
@@ -37,6 +39,7 @@
     "@types/stream-json": "^1.7.8",
     "@types/yauzl": "^3.4.0",
     "@types/yazl": "^3.3.1",
+    "esbuild": "0.28.2",
     "tailwindcss": "4.3.5",
     "tsx": "^4.23.15",
     "typescript": "5.9.3",

@@ -1,6 +1,6 @@
 // Milestone 2 tools. Definitions (schemas, annotations, _meta) come from docs/MCP-TOOL-CONTRACTS.json.
 import { fromJsonSchema, type McpServer } from '@modelcontextprotocol/server';
-import { toolContract } from '../contracts';
+import { toolContract, toolMeta } from '../contracts';
 import { UserFacingError } from '../../audit/errors';
 import { canAdminister, createInvite, memberCount, requireMember, resolveMember, type MemberContext } from '../../audit/members';
 import { connectedProviders, requireRun, startOrResumeRun } from '../../audit/runs';
@@ -100,7 +100,7 @@ export function registerM2Tools(server: McpServer, sub: string | undefined) {
       inputSchema: fromJsonSchema(c.inputSchema as any),
       outputSchema: fromJsonSchema(c.outputSchema as any),
       annotations: c.annotations,
-      ...(c._meta ? { _meta: c._meta } : {}),
+      ...(c._meta ? { _meta: toolMeta(c) } : {}),
     }, (async (args: unknown) => {
       if (!sub) return { isError: true, content: [{ type: 'text', text: 'Sign in to StackLens first.' }] };
       try {
