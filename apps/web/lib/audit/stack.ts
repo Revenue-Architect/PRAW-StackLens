@@ -22,17 +22,21 @@ export const isHighRisk = (c: CatalogRow | undefined) => !!c && c.writeCapabilit
 export async function upsertTool(tx: Tx | Db, args: {
   auditRunId: string; memberId: string; slug: string; displayName: string; category: string; sourceHost: SourceHost;
   confidence: number; evidence?: Record<string, unknown>; verification?: 'confirmed' | 'abandoned';
+  /** Seats seen by an admin inventory; the larger count wins. */ seatCount?: number;
+  /** Extra workspace members the signal covers (admin inventories see the whole team). */ alsoMembers?: string[];
 }) {
   const conf = args.confidence.toFixed(2);
+  const members = [...new Set([args.memberId, ...(args.alsoMembers ?? [])])];
   await tx.insert(schema.discoveredTools).values({
     auditRunId: args.auditRunId, canonicalSlug: args.slug, displayName: args.displayName, category: args.category,
-    sourceHost: args.sourceHost, confidence: conf, evidenceSignals: args.evidence ?? {}, observedMemberIds: [args.memberId],
-    verificationStatus: args.verification ?? 'unverified',
+    sourceHost: args.sourceHost, confidence: conf, evidenceSignals: args.evidence ?? {}, observedMemberIds: members,
+    verificationStatus: args.verification ?? 'unverified', seatCount: args.seatCount ?? null,
   }).onConflictDoUpdate({
     target: [schema.discoveredTools.auditRunId, schema.discoveredTools.canonicalSlug],
     set: {
       confidence: sql`greatest(${schema.discoveredTools.confidence}, ${conf}::numeric)`,
-      observedMemberIds: sql`(select array_agg(distinct m) from unnest(array_append(${schema.discoveredTools.observedMemberIds}, ${args.memberId}::uuid)) m)`,
+      observedMemberIds: sql`(select array_agg(distinct m) from unnest(${schema.discoveredTools.observedMemberIds} || array(select jsonb_array_elements_text(${JSON.stringify(members)}::jsonb)::uuid)) m)`,
+      ...(args.seatCount !== undefined ? { seatCount: sql`greatest(${schema.discoveredTools.seatCount}, ${args.seatCount}::int)` } : {}),
       evidenceSignals: sql`${schema.discoveredTools.evidenceSignals} || ${JSON.stringify(args.evidence ?? {})}::jsonb`,
       ...(args.verification ? { verificationStatus: args.verification } : {}),
       updatedAt: new Date(),

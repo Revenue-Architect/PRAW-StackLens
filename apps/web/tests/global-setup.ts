@@ -33,6 +33,8 @@ export default async function setup() {
     JWT_SIGNING_KEY: JSON.stringify(jwk), AUTH_MODE: 'dev', OPENAI_APPS_CHALLENGE_TOKEN: 'challenge-token-test',
     GOOGLE_CLIENT_ID: 'g-client', GOOGLE_CLIENT_SECRET: 'g-secret', MICROSOFT_CLIENT_ID: 'm-client', MICROSOFT_CLIENT_SECRET: 'm-secret',
     INTUIT_CLIENT_ID: 'i-client', INTUIT_CLIENT_SECRET: 'i-secret', INTUIT_ENVIRONMENT: 'sandbox', JOBS_IN_PROCESS: 'off',
+    HUBSPOT_CLIENT_ID: 'h', HUBSPOT_CLIENT_SECRET: 'h', ZENDESK_CLIENT_ID: 'z', ZENDESK_CLIENT_SECRET: 'z', DOCUSIGN_CLIENT_ID: 'd', DOCUSIGN_CLIENT_SECRET: 'd',
+    SALESFORCE_CLIENT_ID: 's', SALESFORCE_CLIENT_SECRET: 's', PIPEDRIVE_CLIENT_ID: 'p', PIPEDRIVE_CLIENT_SECRET: 'p', ZAPIER_CLIENT_ID: 'zp', ZAPIER_CLIENT_SECRET: 'zp',
   }));
 
   return async () => {

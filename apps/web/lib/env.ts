@@ -29,6 +29,20 @@ const EnvSchema = z.object({
   // Max upload size for ChatGPT export archives, in MB.
   UPLOAD_MAX_MB: z.coerce.number().int().positive().default(512),
   // 'off' disables in-process pg-boss workers (e.g. when a separate worker process runs them).
+  HUBSPOT_CLIENT_ID: z.string().optional(), HUBSPOT_CLIENT_SECRET: z.string().optional(),
+  SALESFORCE_CLIENT_ID: z.string().optional(), SALESFORCE_CLIENT_SECRET: z.string().optional(),
+  SALESFORCE_LOGIN_URL: z.string().url().default('https://login.salesforce.com'),
+  PIPEDRIVE_CLIENT_ID: z.string().optional(), PIPEDRIVE_CLIENT_SECRET: z.string().optional(),
+  ZENDESK_CLIENT_ID: z.string().optional(), ZENDESK_CLIENT_SECRET: z.string().optional(),
+  INTERCOM_CLIENT_ID: z.string().optional(), INTERCOM_CLIENT_SECRET: z.string().optional(),
+  ATLASSIAN_CLIENT_ID: z.string().optional(), ATLASSIAN_CLIENT_SECRET: z.string().optional(),
+  ASANA_CLIENT_ID: z.string().optional(), ASANA_CLIENT_SECRET: z.string().optional(),
+  DOCUSIGN_CLIENT_ID: z.string().optional(), DOCUSIGN_CLIENT_SECRET: z.string().optional(),
+  DOCUSIGN_ENVIRONMENT: z.enum(['demo', 'production']).default('production'),
+  XERO_CLIENT_ID: z.string().optional(), XERO_CLIENT_SECRET: z.string().optional(),
+  ZAPIER_CLIENT_ID: z.string().optional(), ZAPIER_CLIENT_SECRET: z.string().optional(),
+  /** Make and n8n connect with API tokens typed on the StackLens connect page; on by default. */
+  API_KEY_CONNECTORS: z.enum(['on', 'off']).default('on'),
   JOBS_IN_PROCESS: z.enum(['on', 'off']).default('on'),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
   REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(60 * 60 * 24 * 30),

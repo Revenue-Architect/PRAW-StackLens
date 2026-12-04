@@ -3,7 +3,8 @@ import { env } from '../env';
 import { providerJson } from '../connectors/http';
 import { emptySignals, type ScanSignals } from './signals';
 
-export class AllowlistViolation extends Error {}
+import { AllowlistViolation } from '../connectors/allowlist';
+export { AllowlistViolation };
 
 const ALLOWED_QUERY = /^select \* from (Vendor|Purchase|Bill)( where [A-Za-z.]+ (=|>=|<=|>|<) '[0-9A-Za-z\- :]+'( and [A-Za-z.]+ (=|>=|<=|>|<) '[0-9A-Za-z\- :]+')*)?( startposition \d+)?( maxresults \d+)?$/i;
 

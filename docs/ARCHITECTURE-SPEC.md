@@ -119,6 +119,17 @@ Never persist raw email bodies, raw message contents, or raw chat transcripts in
 ### Scope and verification note
 OAuth scope names for the CRM, helpdesk, e-signature and automation providers above are from current vendor docs as best known on 2026-12-04 and must be re-checked against each vendor's developer docs at Milestone 4 before app registration. Any provider without a read-only scope uses `connector_grants.read_only_enforced_by = 'app_allowlist'` and says so on its connect card.
 
+### Scope re-check (Milestone 4, 2026-12-04)
+Checked against vendor developer docs before app registration. Changes from the table above:
+- **Xero:** apps created on or after 2026-03-02 must use granular scopes. Read bills with `accounting.invoices.read` (replaces `accounting.transactions.read`); `accounting.contacts.read` is unchanged.
+- **HubSpot:** listing workflows needs `automation`, which is not read-only, and the deals pipeline endpoint has no separate read scope. HubSpot grants are therefore `read_only_enforced_by = 'app_allowlist'` (GET plus the search and batch-read POSTs only).
+- **Pipedrive:** `deals:read` does not cover `/deals/{id}/flow` or `/changelog`; stage history needs `recents:read` as well. Scopes are set on the app registration, not the authorize URL.
+- **Zapier:** use `zap:account:all` (all Zaps the user can see, with steps). Zapier documents a `zap:runs` scope but no run-history endpoint, so run and failure counts come from the task-history CSV upload.
+- **Make:** API token with `scenarios:read` (lists scenarios and `GET /scenarios/{id}/logs`); base URL is zone-specific (`https://{zone}.make.com/api/v2`).
+- **Google Admin:** `admin.directory.user.security` confirmed for `tokens.list`.
+- **Salesforce** (`api`) and **DocuSign** (`signature`) have no read-only scope: SOQL and envelope-list allowlists.
+- Every business source (CRM, helpdesk, approvals, accounting, automations) goes through `ReadOnlyClient` (`lib/connectors/allowlist.ts`) whatever its scope, as defence in depth.
+
 ### Email Receipt Fingerprinting Rules (`lib/scanners/fingerprinter.ts`)
 1. Google: the `gmail.metadata` scope does **not** allow the `q` search parameter. Page `users.messages.list` newest-first, fetch `format=metadata` with `metadataHeaders=From,Subject,Date` in batches, stop at the lookback date or a hard cap of 5,000 messages, and apply the subject filter server-side:
    `invoice | receipt | subscription | "welcome to" | "reset your password" | statement | "payment received"`

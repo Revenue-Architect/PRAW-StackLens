@@ -82,11 +82,11 @@ describe('start_connector_scan', () => {
     const c = await mcpClient(u.token);
     const run = (await call(c, 'start_or_resume_audit', { host_agent: 'chatgpt' })).structuredContent.audit_run_id;
 
-    const first = await call(c, 'start_connector_scan', { audit_run_id: run, providers: ['google_workspace', 'quickbooks', 'hubspot'] });
+    const first = await call(c, 'start_connector_scan', { audit_run_id: run, providers: ['google_workspace', 'quickbooks', 'slack'] });
     const pend = first.structuredContent.pending_connections;
     expect(pend.map((p: any) => p.provider)).toEqual(['google_workspace', 'quickbooks']);
     expect(first.structuredContent.scanned_providers).toEqual([]);
-    expect(first.structuredContent.warnings.join(' ')).toMatch(/hubspot scanning is not available yet/);
+    expect(first.structuredContent.warnings.join(' ')).toMatch(/slack scanning is not available yet/);
     expect(first.content[0].text).toContain(pend[0].connect_url);
 
     const g = await connect(u.sub, pend[0].connect_url, 'google_workspace');
