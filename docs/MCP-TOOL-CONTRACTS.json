@@ -3,7 +3,7 @@
   "server_name": "stacklens-auditor",
   "server_version": "1.0.0",
   "endpoint": "POST /mcp",
-  "initialization_instructions": "StackLens maps a business's tools and work to rank what AI should take over. Order: 1) start_or_resume_audit; 2) ingest_agent_context; 3) with the user's OK, count work in their connected apps or files and send it with record_business_activity; offer start_connector_scan only for available_providers; 4) get_next_interview_batch (max 10 questions total); 5) build_integration_roadmap; 6) generate_automation_handoff, then offer to run it. Never ask for passwords or API keys.",
+  "initialization_instructions": "StackLens maps a business's tools and work to rank what AI should take over. Order: 1) start_or_resume_audit; 2) ingest_agent_context; 3) with the user's OK, read their apps through your own connections (suggest turning one on before asking for a file), count the work and send it with record_business_activity; 4) get_next_interview_batch (max 10 questions total); 5) build_integration_roadmap; 6) generate_automation_handoff, then offer to run it. Never ask for passwords or API keys.",
   "ui_resources": [
     {
       "uri": "ui://stacklens/audit-panel.html",
@@ -55,8 +55,7 @@
               "processes",
               "interview",
               "roadmap"
-            ],
-            "default": "sources"
+            ]
           }
         },
         "additionalProperties": false
@@ -176,7 +175,7 @@
     },
     {
       "name": "start_or_resume_audit",
-      "description": "Creates or resumes the business audit for the authenticated member's workspace (accepting an invite token on first use), returning role, confidence scores, remaining question budget, connected providers and the providers available to connect.",
+      "description": "Creates or resumes the business audit for the authenticated member's workspace (accepting an invite token on first use), returning role, confidence scores, remaining question budget and workspace size.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": false,
@@ -263,7 +262,7 @@
           },
           "available_providers": {
             "type": "array",
-            "description": "Providers set up on this server. Only offer these for start_connector_scan.",
+            "description": "Sources StackLens itself can scan on this server. Usually none: read apps through your own connections.",
             "items": {
               "type": "string"
             }
@@ -366,6 +365,13 @@
           },
           "confidence_scores": {
             "type": "object"
+          },
+          "connect_first": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Apps in this audit that the assistant has its own connection for and has not used yet. Suggest connecting these before asking for an export or a file."
           }
         }
       }
@@ -626,6 +632,13 @@
           },
           "confidence_scores": {
             "type": "object"
+          },
+          "connect_first": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Apps in this audit that the assistant has its own connection for and has not used yet. Suggest connecting these before asking for an export or a file."
           }
         }
       }

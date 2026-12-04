@@ -9,12 +9,11 @@ export default function Terms() {
       <p>These terms are between you and {PUBLISHER}, which runs StackLens. By using StackLens you agree to them. If you use it for a business, you confirm you may accept them for that business.</p>
 
       <h2>What StackLens does</h2>
-      <p>StackLens reads the sources you connect, asks you questions, and returns estimates, recommendations and build specifications. It does not change records in the sources you connect.</p>
+      <p>StackLens works from what ChatGPT counts for you and what you tell it, and returns estimates, recommendations and instructions. It does not connect to your other apps or change records in them.</p>
 
       <h2>Your responsibilities</h2>
       <ul>
-        <li>Connect only accounts you are allowed to share, and follow the terms of those services.</li>
-        <li>Have the authority to run an organization-wide scan before you start one.</li>
+        <li>Let ChatGPT read only apps and files you are allowed to share, and follow the terms of those services.</li>
         <li>Do not send passwords, API keys, payment card numbers, health information or government IDs.</li>
         <li>Do not try to break, overload or reach other people’s data in the service.</li>
       </ul>
@@ -26,7 +25,7 @@ export default function Terms() {
       <p>Costs and savings are estimates based on the information available and may be wrong. They are not financial, legal or professional advice. Review and test any automation before you rely on it.</p>
 
       <h2>Other services</h2>
-      <p>ChatGPT and the sources you connect are run by other companies under their own terms. OpenAI does not run or endorse StackLens.</p>
+      <p>ChatGPT and the apps it reads are run by other companies under their own terms. OpenAI does not run or endorse StackLens.</p>
 
       <h2>Availability</h2>
       <p>StackLens is provided as is, without warranties of any kind, as far as the law allows. We may change or stop it, and may suspend accounts that break these terms. You can stop using it at any time and ask us to delete your data.</p>

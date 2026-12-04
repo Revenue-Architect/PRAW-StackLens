@@ -10,7 +10,7 @@ import { emptyBusiness, type ProcessKind } from '../scanners/business-types';
 import { UserFacingError } from './errors';
 import type { MemberContext } from './members';
 import { requireRun } from './runs';
-import { loadCatalog, recordNamedTool, upsertWorkflow, workflowKey } from './stack';
+import { assistantConnections, loadCatalog, recordNamedTool, upsertWorkflow, workflowKey } from './stack';
 
 export type Access = 'connected_app' | 'file' | 'conversation';
 type Stage = { name: string; entered_30d: number; open_now?: number; stuck_now?: number; median_hours?: number; moved_by?: 'person' | 'automation' | 'unknown'; done_today?: string; done?: boolean };
@@ -82,6 +82,6 @@ export async function recordBusinessActivity(ctx: MemberContext, input: Business
 
     const [fresh] = await tx.select().from(schema.auditRuns).where(eq(schema.auditRuns.id, run.id));
     return { source_tool: slug, processes_recorded: counts.maps, automations_recorded: counts.automations, workflows_recorded: counts.workflows.size,
-      tools_recorded: [...counts.tools].sort(), confidence_scores: await refreshScores(tx, fresh) };
+      tools_recorded: [...counts.tools].sort(), connect_first: await assistantConnections(tx, run.id, catalog, sourceHost, counts.tools), confidence_scores: await refreshScores(tx, fresh) };
   });
 }

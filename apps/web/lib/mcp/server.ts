@@ -3,6 +3,7 @@ import { McpServer, ProtocolError, type McpRequestContext } from '@modelcontextp
 import { z } from 'zod';
 import contracts from '../../../../docs/MCP-TOOL-CONTRACTS.json';
 import { requireMember } from '../audit/members';
+import { hasConnectors } from '../connectors/registry';
 import { cancelTask, getTask, TaskError, updateTask } from './tasks';
 import { registerM2Tools } from './tools';
 import { registerM3Tools } from './tools/scan';
@@ -23,7 +24,7 @@ export function createStackLensServer(ctx: McpRequestContext) {
     capabilities: { tools: {}, resources: {}, extensions: { [TASKS_EXTENSION]: {} } } as any,
   });
   registerM2Tools(server, sub);
-  registerM3Tools(server, sub);
+  if (hasConnectors()) registerM3Tools(server, sub);
   registerM5Tools(server, sub);
   registerPanel(server, sub);
 

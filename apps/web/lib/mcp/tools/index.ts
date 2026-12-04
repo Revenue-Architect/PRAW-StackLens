@@ -23,6 +23,9 @@ type Out = { text: string; data: Record<string, unknown> };
 type Handler = (args: any, who: { sub: string }) => Promise<Out>;
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
+const connectLine = (names: string[]) => names.length
+  ? `You have your own connection for ${names.join(', ')}. Suggest the user turns it on first if it is off, and read the app yourself. If they would rather not, carry on without it.\n` : '';
+
 export const scoresLine = (s: ConfidenceScores) =>
   `Software ${pct(s.software)} · Workflows ${pct(s.workflows)} · Impact ${pct(s.impact)} · Governance ${pct(s.governance)} · Surface ${pct(s.deployment)}`;
 
@@ -60,7 +63,7 @@ const handlers: Record<(typeof M2_TOOLS)[number], Handler> = {
       data: r,
       text: `Recorded ${r.matched_catalog_tools.length} known tools (${r.matched_catalog_tools.join(', ') || 'none'})`
         + `${r.unmatched_tools.length ? `, ${r.unmatched_tools.length} custom (${r.unmatched_tools.join(', ')})` : ''}`
-        + ` and ${r.workflows_inferred} recurring workflows.\n${scoresLine(r.confidence_scores)}\nNext: ask which of the user's apps or files you may count work in, then call record_business_activity for each. If none, call get_next_interview_batch.`,
+        + ` and ${r.workflows_inferred} recurring workflows.\n${scoresLine(r.confidence_scores)}\n${connectLine(r.connect_first)}Next: ask which of the user's apps or files you may count work in, then call record_business_activity for each. If none, call get_next_interview_batch.`,
     };
   },
 
@@ -70,7 +73,7 @@ const handlers: Record<(typeof M2_TOOLS)[number], Handler> = {
     return {
       data: r,
       text: `Recorded from ${a.source.tool}: ${r.processes_recorded} process${r.processes_recorded === 1 ? '' : 'es'}, ${n(r.workflows_recorded, 'workflow')} and ${n(r.automations_recorded, 'automation')}.\n`
-        + `${scoresLine(r.confidence_scores)}\nNext: count work in the next app the user agreed to, or call get_next_interview_batch.`,
+        + `${scoresLine(r.confidence_scores)}\n${connectLine(r.connect_first)}Next: count work in the next app the user agreed to, or call get_next_interview_batch.`,
     };
   },
 

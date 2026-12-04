@@ -10,6 +10,7 @@ import { SERVER_INSTRUCTIONS } from '../../lib/mcp/server';
 import { createTask } from '../../lib/mcp/tasks';
 import { resolveMember } from '../../lib/audit/members';
 import { startOrResumeRun } from '../../lib/audit/runs';
+import { resetEnvCache } from '../../lib/env';
 import { BASE, edgeFetch, mcpClient, newUser, rawRpc } from '../helpers';
 
 describe('POST /mcp (stateless 2026-07-28)', () => {
@@ -37,6 +38,19 @@ describe('POST /mcp (stateless 2026-07-28)', () => {
       if (c._meta) expect(t._meta).toMatchObject(c._meta);
       if (c._meta?.ui) expect((t._meta as any)['ui/resourceUri']).toBe(PANEL_URI);
     }
+  });
+
+  it('offers no scan or upload of its own on a server with no connectors set up', async () => {
+    const saved = Object.fromEntries(Object.entries(process.env).filter(([k]) => /_CLIENT_(ID|SECRET)$/.test(k)));
+    for (const k of Object.keys(saved)) delete process.env[k]; process.env.API_KEY_CONNECTORS = 'off';
+    resetEnvCache();
+    try {
+      const client = await mcpClient((await newUser()).token);
+      expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual([...M2_TOOLS, ...M5_TOOLS, ...M6_TOOLS].sort());
+      await client.callTool({ name: 'start_or_resume_audit', arguments: { host_agent: 'chatgpt' } });
+      const p: any = (await client.callTool({ name: 'open_audit_panel', arguments: {} })).structuredContent;
+      expect(p.initial_tab).toBe('stack');
+    } finally { delete process.env.API_KEY_CONNECTORS; Object.assign(process.env, saved); resetEnvCache(); }
   });
 
   it('serves the Conversation Panel as an MCP Apps resource, and open_audit_panel works with {}', async () => {

@@ -50,7 +50,7 @@ export const ANSWERS = {
     never_send_to_ai: z.array(name).max(20).default([]),
   }),
   approvers: z.object({ approver: name, approval_needed_for: z.array(z.enum(['payments', 'customer_messages', 'contracts', 'record_deletes', 'pricing', 'hiring'])).default([]) }),
-  delivery_surface: z.object({ surface: z.enum(['chatgpt', 'claude', 'hermes', 'inside_existing_tools']) }),
+  delivery_surface: z.object({ surface: z.enum(['chatgpt', 'claude', 'inside_existing_tools']) }),
   first_domino: z.object({ workflow_key: z.string() }),
   success_metric: z.object({ metric: z.enum(['hours_saved', 'faster_response', 'fewer_errors', 'more_revenue']), target: z.string().max(120).optional() }),
 } as const;
@@ -193,7 +193,7 @@ export const BANK: QuestionDef[] = [
   {
     key: 'delivery_surface', dimension: 'deployment',
     available: () => true,
-    text: () => 'Where should the team use the first automation: in ChatGPT, Claude, Hermes, or running quietly inside the tools you already use?',
+    text: () => 'Where should the team use the first automation: in ChatGPT, in Claude, or running quietly inside the tools you already use?',
     schema: () => json(ANSWERS.delivery_surface),
   },
   {

@@ -46,7 +46,14 @@ export function buildMatcher(catalog: CatalogLite[]) {
     return [...found].map((s) => bySlug.get(s)!);
   }
 
-  return { match, findIn, bySlug };
+  /** A name the user or assistant gave. "Shared Outlook inbox" or "Excel jobs spreadsheet" is something kept in that app. */
+  function matchNamed(mention: string): CatalogLite | undefined {
+    const kept = /\bexport/i.test(mention) ? null : /\b(inbox|mailbox|e-?mails?)\b/i.test(mention) ? mention.match(/\b(outlook|gmail)\b/i)
+      : /\b(spreadsheet|workbook|sheet|file)\b/i.test(mention) ? mention.match(/\b(excel|google sheets)\b/i) : null;
+    return match(mention) ?? (kept ? match(kept[0]) : undefined);
+  }
+
+  return { match, matchNamed, findIn, bySlug };
 }
 
 /** Runs of anything that is not a letter or digit in any script. Keys must tell Japanese, Arabic or Cyrillic names apart. */

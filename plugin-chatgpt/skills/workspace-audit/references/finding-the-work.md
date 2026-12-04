@@ -8,7 +8,7 @@ Take the first one that works for each system. Set `source.access` to match.
 
 | What you have | What to do | `access` |
 |---|---|---|
-| An app you are connected to, including custom and in-house apps | Read it and count. Let the app or a query do the counting where it can. | `connected_app` |
+| An app you are connected to or could be, including custom and in-house apps | Suggest turning the connection on if it is off. Read it and count. Let the app or a query do the counting where it can. | `connected_app` |
 | A legacy or desktop program (accounting, inventory, dispatch, point of sale) | Ask for a report from its own menu: export, print to PDF, or an emailed report. One month of transactions is enough. | `file` |
 | Spreadsheets, including several copies of the same one | Ask which copy is current. Count rows by date. Note the duplicates as work. | `file` |
 | Paper, a whiteboard, a wall calendar, a job book | Ask for a photo of one typical week and multiply up. | `file` |
@@ -41,7 +41,6 @@ Look for these even if nobody mentions them:
 - Work that moves through steps goes in `processes`. Use `project_board` for anything that is not sales, support or approvals, such as jobs, orders or repairs.
 - A process shows where things wait. The typing, checking and chasing people do by hand usually belongs in `recurring_work`, even when it happens inside a process. Do not send the same job both ways.
 - A process where every stage sees fewer than 10 items a month is mapped but not priced. If it still takes real time, send that work as `recurring_work`.
-- If StackLens already scans an app through its own connection, leave that app's pipelines and automations to the scan.
 - Everything else goes in `recurring_work`, titled as an action ("Copy supplier invoices into Sage").
 - Fill in `starts_when` and `done_today` (stages take `done_today` too) whenever you know them. They become the instructions you will follow later, so include the awkward parts: which program, which file, what gets typed twice, what is checked by eye. Describe roles, not people.
 - Anything already running by itself goes in `automations`, including scheduled reports, mail rules and macros.

@@ -16,7 +16,7 @@ export async function generateHandoff(ctx: MemberContext, input: { audit_run_id:
   const items = [...roadmap.ready_today, ...roadmap.orchestrated, ...roadmap.custom_or_local_agent] as RoadmapItem[];
   const first = roadmap.first_domino as Partial<RoadmapItem>;
   const item: RoadmapItem | undefined = input.workflow_id ? items.find((i) => i.workflow_id === input.workflow_id) : first.workflow_id ? (first as RoadmapItem) : undefined;
-  if (!item) throw new UserFacingError(input.workflow_id ? 'That workflow is not on this audit\'s roadmap.' : 'No workflows on the roadmap yet. Run a scan or answer the interview first.', 'not_found');
+  if (!item) throw new UserFacingError(input.workflow_id ? 'That workflow is not on this audit\'s roadmap.' : 'No workflows on the roadmap yet. Count some work or answer the interview first.', 'not_found');
 
   const [wf] = await db().select().from(schema.discoveredWorkflows).where(eq(schema.discoveredWorkflows.id, item.workflow_id));
   const [est] = await db().select().from(schema.workflowCostEstimates).where(eq(schema.workflowCostEstimates.workflowId, wf.id));

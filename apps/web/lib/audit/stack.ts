@@ -48,11 +48,23 @@ export async function upsertTool(tx: Tx | Db, args: {
 export async function recordNamedTool(tx: Tx | Db, catalog: CatalogRow[], name: string, base: {
   auditRunId: string; memberId: string; sourceHost: SourceHost; confidence: number; verification?: 'confirmed'; evidence?: Record<string, unknown>;
 }) {
-  const m = matcherFor(catalog).match(name);
+  const m = matcherFor(catalog).matchNamed(name);
   const slug = m?.slug ?? customSlug(name);
   if (slug === 'custom:') return null;
   await upsertTool(tx, { ...base, slug, displayName: m?.name ?? name.trim(), category: m?.category ?? 'other' });
   return { slug, matched: !!m };
+}
+
+/** The host agent read this tool through its own connection, or reported the app as connected. */
+export const assistantCanReach = (e: Record<string, unknown>) => e.host_connected_app === true || 'agent_read:connected_app' in e;
+
+/** Of these tools, the ones the assistant has its own connection for that it has not read yet, by connection or from a file. */
+export async function assistantConnections(tx: Tx | Db, auditRunId: string, catalog: CatalogRow[], host: string | undefined, slugs: Iterable<string>) {
+  const want = new Set(slugs);
+  const has = (c: CatalogRow) => host === 'claude' ? c.claudeConnectorAvailable : host === 'hermes' ? !!c.hermesSkillOrMcp : c.chatgptConnectorAvailable;
+  const available = new Set(catalog.filter((c) => want.has(c.slug) && has(c)).map((c) => c.slug));
+  const tools = await tx.select().from(schema.discoveredTools).where(eq(schema.discoveredTools.auditRunId, auditRunId));
+  return tools.filter((t) => available.has(t.canonicalSlug) && t.verificationStatus !== 'abandoned' && !assistantCanReach(t.evidenceSignals) && !('agent_read:file' in t.evidenceSignals)).map((t) => t.displayName).sort();
 }
 
 export const workflowKey = (title: string) =>

@@ -76,7 +76,7 @@ export async function writeBusiness(tx: Tx, w: WriteCtx, provider: string, sig: 
   // Automations.
   for (const a of sig.automations) {
     // The host agent names apps the way it names the source, so its own custom apps resolve to the same slug.
-    const slugs = (w.agent ? [...new Set(a.apps.map((n) => matcher.match(n)?.slug ?? customSlug(n)))] : appSlugs(w.catalog, a.apps)).filter((s) => s !== a.platformSlug || a.platformSlug === 'hubspot' || a.platformSlug === 'salesforce' || a.platformSlug === 'zendesk');
+    const slugs = (w.agent ? [...new Set(a.apps.map((n) => matcher.matchNamed(n)?.slug ?? customSlug(n)))] : appSlugs(w.catalog, a.apps)).filter((s) => s !== a.platformSlug || a.platformSlug === 'hubspot' || a.platformSlug === 'salesforce' || a.platformSlug === 'zendesk');
     await tx.insert(schema.automationInventory).values({
       auditRunId: w.auditRunId, platformSlug: a.platformSlug, externalId: a.externalId, name: a.name.slice(0, 200), triggerToolSlug: slugs[0] ?? null,
       actionToolSlugs: slugs.slice(1), status: a.status, runs30d: a.runs30d, failedRuns30d: a.failedRuns30d, lastRunAt: a.lastRunAt, ownerMemberId: w.memberId, source: !w.agent || w.agent.readFromSystem ? 'api' : 'interview',

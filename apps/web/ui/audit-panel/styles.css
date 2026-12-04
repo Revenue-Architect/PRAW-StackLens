@@ -276,7 +276,7 @@ main { background: var(--dl-panel); color: var(--dl-ink); border-radius: var(--d
 .shadow-head { font-weight: 700; }
 .shadow label { display: flex; gap: 10px; align-items: center; cursor: pointer; }
 .shadow input { flex: none; width: 18px; height: 18px; accent-color: var(--dl-primary-fill); }
-.export { margin: 0; max-height: 280px; overflow: auto; background: var(--dl-on-well); border-radius: 10px; padding: 12px; font-size: 12px; }
+.export { margin: 0; max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--dl-on-well); border-radius: 10px; padding: 12px; font-size: 12px; }
 
 @media (max-width: 520px) {
   .pills { order: 3; flex-basis: 100%; flex-wrap: wrap; overflow: visible; }

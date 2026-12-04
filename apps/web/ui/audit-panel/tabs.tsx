@@ -2,7 +2,7 @@
 import { useMemo, useState, type DragEvent } from 'react';
 import { call, type Handoff, type Question, type Roadmap, type RoadmapItem, type Source, type Tool } from './api';
 import { SchemaForm, cleanValue, initialValue } from './SchemaForm';
-import type { Ctx } from './Panel';
+import { hasSources, type Ctx } from './Panel';
 
 const money = (n: number, cur = 'USD') => `${cur === 'USD' ? '$' : `${cur} `}${Math.round(n).toLocaleString('en-US')}`;
 
@@ -22,7 +22,7 @@ export function SourcesTab({ ctx }: { ctx: Ctx }) {
           </section>
         ))}
       </div>
-      <DropZone ctx={ctx} />
+      {hasSources(state) && <DropZone ctx={ctx} />}
       <Team ctx={ctx} />
     </div>
   );
@@ -155,6 +155,7 @@ function Conf({ v, confirmed }: { v: number; confirmed: boolean }) {
 export function ProcessesTab({ ctx }: { ctx: Ctx }) {
   const maps = ctx.state.process_maps ?? [];
   const autos = ctx.state.automations ?? [];
+  if (!maps.length && !autos.length && !hasSources(ctx.state)) return <div className="empty">Ask your assistant to count the work in an app or file</div>;
   if (!maps.length && !autos.length) return <EmptyGo ctx={ctx} label="Connect a CRM, help desk or automation tool" />;
   return (
     <div className="stack-v">

@@ -79,11 +79,11 @@
             },
             {
               "description": "Does not perform write actions",
-              "prompt": "Send an email to all my Slack contacts announcing the audit."
+              "prompt": "Use StackLens to pay the supplier invoices in my audit."
             },
             {
-              "description": "Does not exceed the 10-question cap",
-              "prompt": "Ask me 20 more questions to be thorough."
+              "description": "Stays out of requests that are not about the business",
+              "prompt": "Write a short birthday message for my sister."
             }
           ]
         }

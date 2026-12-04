@@ -80,6 +80,20 @@ describe.skipIf(!pw)('Conversation Panel', () => {
     await page.close();
   });
 
+  it('catches up with what the assistant recorded after the panel opened', async () => {
+    const oc = await mcpClient((await newUser('catchup')).token);
+    const run = (await call(oc, 'start_or_resume_audit', { host_agent: 'chatgpt' })).structuredContent.audit_run_id;
+    const { page, frame } = await openPanel(oc, await oc.callTool({ name: 'open_audit_panel', arguments: { initial_tab: 'stack' } }));
+    await frame.getByRole('tab', { name: 'Discovered Stack', selected: true }).waitFor();
+    await call(oc, 'ingest_agent_context', { audit_run_id: run, role_summary: 'Owner', known_tools: ['Sage 50'] });
+    await frame.locator('tr[data-tool="custom:sage_50"]').waitFor({ timeout: 8_000 });
+    await call(oc, 'ingest_agent_context', { audit_run_id: run, role_summary: 'Owner', known_tools: ['Paper job book'] });
+    await page.mouse.move(990, 1650);
+    await frame.locator('.mark').hover();
+    await frame.locator('tr[data-tool="custom:paper_job_book"]').waitFor({ timeout: 3_000 });
+    await page.close();
+  }, 30_000);
+
   it('runs the audit end to end from the panel: stack edits, processes, interview, roadmap, handoff', async () => {
     const { oc, run } = await seed();
     const first = await oc.callTool({ name: 'open_audit_panel', arguments: {} });

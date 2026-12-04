@@ -6,7 +6,7 @@ import { ProcessesTab, RoadmapTab, SourcesTab, StackTab, InterviewTab, download 
 
 export type Tab = 'sources' | 'stack' | 'processes' | 'interview' | 'roadmap';
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'sources', label: 'Sources & Team' }, { id: 'stack', label: 'Discovered Stack' }, { id: 'processes', label: 'Processes' },
+  { id: 'sources', label: 'Team' }, { id: 'stack', label: 'Discovered Stack' }, { id: 'processes', label: 'Processes' },
   { id: 'interview', label: 'Interview' }, { id: 'roadmap', label: 'Roadmap' },
 ];
 const PILLS: { key: keyof PanelState['confidence_scores']; label: string }[] = [
@@ -23,14 +23,17 @@ export type Ctx = {
 
 export function Panel({ app, initial }: { app: App; initial: PanelState | null }) {
   const [state, setState] = useState<PanelState | null>(initial);
-  const [tab, setTab] = useState<Tab>((initial?.initial_tab as Tab) ?? 'sources');
+  const [picked, setTab] = useState<Tab | null>(null);
+  const tab = picked ?? (state?.initial_tab as Tab | undefined) ?? 'stack';
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [handoff, setHandoff] = useState<Handoff | null>(null);
 
+  const turn = useRef(0); // Answers to an older request are dropped.
   const refresh = useCallback(async () => {
+    const mine = ++turn.current;
     const s = await call<PanelState>(app, 'open_audit_panel', state?.audit_run_id ? { audit_run_id: state.audit_run_id } : {});
-    setState(s);
+    if (mine === turn.current) setState((p) => ({ ...s, initial_tab: p?.initial_tab ?? s.initial_tab })); // Stay on the tab it opened on.
   }, [app, state?.audit_run_id]);
 
   const run = useCallback(async (label: string, fn: () => Promise<unknown>) => {
@@ -50,7 +53,19 @@ export function Panel({ app, initial }: { app: App; initial: PanelState | null }
     return () => { app.ontoolresult = undefined; };
   }, [app, refresh]);
 
+  // The opening result can land just after the panel has started loading by itself.
+  useEffect(() => { if (initial) { turn.current++; setState(initial); } }, [initial]);
   useEffect(() => { if (!state) void run('Loading', refresh); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ChatGPT sends a panel only the result it opened with, so it catches up while the assistant is still working,
+  // and whenever someone comes back to it.
+  const sync = useRef(() => {});
+  sync.current = () => { if (!busy) void refresh().catch(() => undefined); };
+  useEffect(() => {
+    const timers = [4_000, 10_000, 20_000, 40_000].map((ms) => setTimeout(() => sync.current(), ms));
+    return () => timers.forEach(clearTimeout);
+  }, []);
+  const back = () => sync.current();
 
   const setRoadmap = useCallback((r: Roadmap) => setState((s) => (s ? { ...s, roadmap: r } : s)), []);
 
@@ -63,7 +78,7 @@ export function Panel({ app, initial }: { app: App; initial: PanelState | null }
         <span className="mark hero-mark">StackLens</span>
         <button className="primary hero" disabled={!!busy} onClick={() => run('Starting', async () => {
           await call(app, 'start_or_resume_audit', { host_agent: 'chatgpt' });
-          setState(await call<PanelState>(app, 'open_audit_panel', {}));
+          await refresh();
         })}>{busy ?? 'Start audit'}</button>
         {error && <p className="error">{error}</p>}
       </div>
@@ -71,7 +86,7 @@ export function Panel({ app, initial }: { app: App; initial: PanelState | null }
   }
 
   return (
-    <div className="shell">
+    <div className="shell" onPointerEnter={back}>
       <header className="top">
         <div className="bar">
           <span className="mark">StackLens</span>
@@ -112,10 +127,13 @@ function Tabs({ tab, setTab, state }: { tab: Tab; setTab: (t: Tab) => void; stat
   return (
     <nav className="tabs" role="tablist" ref={nav}>
       {ind && <span className="tab-ind" aria-hidden style={{ transform: `translateX(${ind.x}px)`, width: ind.w }} />}
-      {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}{badge(state, t.id)}</button>)}
+      {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.id === 'sources' && hasSources(state) ? 'Sources & Team' : t.label}{badge(state, t.id)}</button>)}
     </nav>
   );
 }
+
+/** False when the assistant does all the reading through its own connections. */
+export const hasSources = (s: PanelState) => (s.sources ?? []).some((x) => x.configured || x.connected);
 
 function badge(s: PanelState, t: Tab) {
   const n = t === 'interview' ? s.pending_questions?.length ?? 0 : t === 'processes' ? (s.automations ?? []).filter((a) => a.status === 'erroring').length : 0;

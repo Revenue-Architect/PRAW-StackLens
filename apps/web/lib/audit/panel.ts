@@ -5,7 +5,7 @@ import type { ConfidenceScores } from '../db/schema';
 import { canAdminister, findMembership } from './members';
 import { requireRun, visibleConnectorGrants } from './runs';
 import { QUESTION_BUDGET } from '../interview/planner';
-import { SCANNABLE_NOW, isConfigured, providerConfig, supportsAdmin, type ProviderGroup } from '../connectors/registry';
+import { SCANNABLE_NOW, hasConnectors, isConfigured, providerConfig, supportsAdmin, type ProviderGroup } from '../connectors/registry';
 import { getProcessMap } from '../process/view';
 import { activeWorkflows } from './stack';
 
@@ -16,7 +16,7 @@ const KIND: Record<ProviderGroup, 'tools' | 'processes' | 'automations'> = {
 };
 
 export async function panelState(sub: string | undefined, input: { audit_run_id?: string; initial_tab?: Tab }) {
-  const initial_tab = input.initial_tab ?? 'sources';
+  const initial_tab = input.initial_tab ?? (hasConnectors() ? 'sources' : 'stack');
   const empty = { audit_run_id: null, status: 'no_audit' as const, confidence_scores: ZERO, questions_asked: 0, questions_remaining: QUESTION_BUDGET, initial_tab };
   const ctx = sub ? await findMembership(sub) : null;
   if (!ctx) return empty;

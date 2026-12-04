@@ -3,7 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import { db, schema } from '../db/client';
 import type { MemberContext } from './members';
 import { requireRun } from './runs';
-import { loadCatalog, matcherFor, recordNamedTool, upsertWorkflow, workflowKey } from './stack';
+import { assistantConnections, loadCatalog, matcherFor, recordNamedTool, upsertWorkflow, workflowKey } from './stack';
 import { refreshScores } from '../interview/service';
 
 export type AgentContext = {
@@ -67,7 +67,8 @@ export async function ingestAgentContext(ctx: MemberContext, input: AgentContext
 
     const [fresh] = await tx.select().from(schema.auditRuns).where(eq(schema.auditRuns.id, run.id));
     const scores = await refreshScores(tx, fresh);
-    return { matched_catalog_tools: [...matched].sort(), unmatched_tools: unmatched, workflows_inferred: workflows, confidence_scores: scores };
+    const connect_first = await assistantConnections(tx, run.id, catalog, (run.deploymentPrefsJson as { host_agent?: string }).host_agent, matched);
+    return { matched_catalog_tools: [...matched].sort(), unmatched_tools: unmatched, connect_first, workflows_inferred: workflows, confidence_scores: scores };
   });
 }
 

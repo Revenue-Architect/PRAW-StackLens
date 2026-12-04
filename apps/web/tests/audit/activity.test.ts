@@ -90,6 +90,27 @@ describe('agent-supplied business activity', () => {
     expect(road.workflow_costs.map((w: any) => w.title)).toEqual(['Move Jobs items past "New"']);
   });
 
+  it('suggests connecting the assistant itself first, however the user names the inbox or spreadsheet', async () => {
+    const { c, run } = await audit();
+    const facts = await call(c, 'ingest_agent_context', { audit_run_id: run, role_summary: 'Owner', known_tools: ['Sage 50', 'Shared Outlook inbox', 'Paper job book'] });
+    expect(facts.structuredContent.connect_first).toEqual(['Microsoft 365 (Outlook, Teams, SharePoint)']);
+    expect(facts.content[0].text).toContain('You have your own connection for Microsoft 365');
+    const send = (access: string) => call(c, 'record_business_activity', { audit_run_id: run, source: { tool: 'Shared Outlook inbox', access },
+      recurring_work: [{ title: 'Copy repair requests into the jobs spreadsheet', times_30d: 60, minutes_each: 6, tools: ['Excel jobs spreadsheet'] }] });
+    expect((await send('conversation')).structuredContent.connect_first).toHaveLength(1);
+    const road = (await call(c, 'build_integration_roadmap', { audit_run_id: run })).structuredContent;
+    expect(road.ready_today).toEqual([expect.objectContaining({ tools: [expect.objectContaining({ slug: 'microsoft_365', path: 'native_connector' })] })]);
+    // An app only another assistant connects to is not "ready today" for this one.
+    await call(c, 'record_business_activity', { audit_run_id: run, source: { tool: 'Pipedrive', access: 'conversation' }, recurring_work: [{ title: 'Update deals after calls', times_30d: 30, minutes_each: 5 }] });
+    const again = (await call(c, 'build_integration_roadmap', { audit_run_id: run })).structuredContent;
+    expect([...again.ready_today, ...again.orchestrated, ...again.custom_or_local_agent].map((i: any) => i.host)).toEqual(['chatgpt', 'chatgpt']);
+    expect(again.ready_today.map((i: any) => i.title)).not.toContain('Update deals after calls');
+    // Once the assistant has read the app itself there is nothing left to suggest.
+    const read = await send('connected_app');
+    expect(read.structuredContent.connect_first).toEqual([]);
+    expect(read.content[0].text).not.toContain('your own connection');
+  });
+
   it('keeps apps, processes and tasks named in other scripts apart', async () => {
     const { c, run } = await audit();
     const rec = await call(c, 'record_business_activity', { audit_run_id: run, source: { tool: '受注管理', access: 'file' },

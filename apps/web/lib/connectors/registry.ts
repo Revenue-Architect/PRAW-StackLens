@@ -132,6 +132,8 @@ export function providerConfig(id: ProviderId): ProviderConfig {
 }
 
 export const isProvider = (p: string): p is ProviderId => (SCANNABLE_NOW as string[]).includes(p);
+/** With none set up, the assistant reads apps through its own connections and StackLens offers no scan or upload of its own. */
+export const hasConnectors = () => SCANNABLE_NOW.some(isConfigured);
 export const isConfigured = (id: ProviderId) => { const c = providerConfig(id).credentials(); return !!(c.clientId && c.clientSecret); };
 export const callbackUrl = (id: ProviderId) => `${env().PUBLIC_BASE_URL}/api/oauth/connectors/${id}/callback`;
 export const scopesFor = (cfg: ProviderConfig, level: 'personal' | 'admin') => (level === 'admin' && cfg.adminScopes ? cfg.adminScopes : cfg.scopes);

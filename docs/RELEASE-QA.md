@@ -2,13 +2,20 @@
 
 ## Local checks
 
-`pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm build` and `pnpm build:chatgpt-plugin` passed. PostgreSQL 16 and Chromium were enabled for the test run. Vitest reported `Test Files 26 passed (26)` and `Tests 140 passed (140)`.
+`pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm build` and `pnpm build:chatgpt-plugin` passed. PostgreSQL 16 and Chromium were enabled for the test run. Vitest reported `Test Files 27 passed (27)` and `Tests 151 passed (151)`.
 
 The production build completed a local audit over MCP 2026-07-28. The audit used local sign-in and a fixture-backed Make API. It connected the source, found an automation, confirmed HubSpot in the stack, used 9 of 10 interview questions, and produced the roadmap and handoff. The Chromium panel test also clicked **Build this** and downloaded the roadmap.
 
 The baseline Windows run failed twice. The exporter comparison reported `AssertionError: expected '{\n  "name": "StackLens: Move Sales P…' to be '{\r\n  "name": "StackLens: Move Sales…' // Object.is equality`. The upload memory test reported `Error: spawn …\node_modules\.bin\tsx ENOENT`. Golden files now check out with LF. The memory test launches Node with the `tsx` loader and keeps the original 150 MB ceiling.
 
+## Live run in ChatGPT
+
+On 2026-12-04 a fictional repair shop (Sage 50, an Excel jobs list, a shared Outlook inbox, a paper job book) went through the whole audit in ChatGPT against the live server: start, work recorded from conversation, the stuck stage, the interview, the roadmap with costs, and the first job's instructions. The run found three faults, now covered by tests: the open panel never caught up with later tool calls, "Shared Outlook inbox" was stored as an app with no connection, and the question-cap review case could not be enforced when ChatGPT writes its own questions. The password, payment and unrelated-request cases behaved as listed in `plugin.json`.
+
 ## Vendor scopes
+
+These apply only when a server has vendor credentials set. The launch server has none.
+
 
 The table records the scopes used by the 15 implemented scanners. Google and Microsoft have separate personal and organization grants. Intercom and Pipedrive take permissions from the vendor app registration. Make and n8n use API keys.
 
@@ -76,5 +83,5 @@ Checked against the [plugin guidelines](https://developers.openai.com/plugins/pl
 | 4.2 and 6.4 limit collection to what the task needs. | The skill and `ingest_agent_context` now ask for business facts the user has shared, in place of everything in the host's memory. |
 | 6.4 again, for work the agent counts. | `record_business_activity` takes names of stages and tasks, counts and a short description of how the work is done. The skill has the agent ask which apps and files it may use first. |
 | 4.2 bars collecting API keys. | Production sets `API_KEY_CONNECTORS=off`, which turns off Make and n8n. |
-| 1.2 asks for complete plugins. | ChatGPT and the panel offer only sources that are set up on the server. |
+| 1.2 asks for complete plugins. | With no vendor credentials on the server, `start_connector_scan` and `get_export_upload_link` are not registered and the panel shows no sources or upload. ChatGPT reads apps through its own connections. |
 | 1.4 requires reviewer access without MFA or emailed codes. | The login provider needs an email and password account for the reviewer. |

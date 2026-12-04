@@ -5,7 +5,7 @@ import { DEFAULT_MINUTES_TO_FIX, PLACEHOLDER_HOURLY_RATE, recomputeRun, round2, 
 import { pickFirstDomino, rankRoadmap, roadmapMarkdown, type Host, type WorkflowIn } from '../mcp/catalog';
 import type { MemberContext } from './members';
 import { requireRun } from './runs';
-import { activeWorkflows, isHighRisk, loadCatalog } from './stack';
+import { activeWorkflows, assistantCanReach, isHighRisk, loadCatalog } from './stack';
 
 export async function buildRoadmap(ctx: MemberContext, input: { audit_run_id: string; target_hosts?: Host[] }) {
   const run = await requireRun(ctx, input.audit_run_id);
@@ -20,8 +20,9 @@ export async function buildRoadmap(ctx: MemberContext, input: { audit_run_id: st
     const estBy = new Map(ests.map((e) => [e.workflowId, e]));
     const autos = await tx.select().from(schema.automationInventory).where(eq(schema.automationInventory.auditRunId, run.id));
     const rate = ws.defaultHourlyRate !== null ? Number(ws.defaultHourlyRate) : null;
-    const hosts = (input.target_hosts?.length ? input.target_hosts : ['chatgpt', 'claude', 'hermes']) as Host[];
     const deploy = run.deploymentPrefsJson as { first_domino_key?: string; surface?: string; host_agent?: Host };
+    // Connections only another assistant has are no use to this user.
+    const hosts = input.target_hosts?.length ? input.target_hosts : [deploy.host_agent ?? 'chatgpt'];
     // A locked delivery surface narrows the hosts we route through.
     const routeHosts = deploy.surface && hosts.includes(deploy.surface as Host) ? [deploy.surface as Host] : hosts;
 
@@ -80,9 +81,6 @@ export async function buildRoadmap(ctx: MemberContext, input: { audit_run_id: st
     return result;
   });
 }
-
-/** The host agent read this tool through its own connection, or reported the app as connected. */
-const assistantCanReach = (e: Record<string, unknown>) => e.host_connected_app === true || 'agent_read:connected_app' in e;
 
 /** One line saying what a cost rests on, e.g. "42 a month (counted) × 6 min (typical for this kind of step) at $20/h (placeholder)". */
 type BasisFields = Pick<typeof schema.workflowCostEstimates.$inferSelect,
